@@ -8,7 +8,7 @@ O site vai ao ar em hospedagem gratuita, então banda e processamento são limit
 - **Gzip ligado** em `application.properties` (`server.compression.*`).
 - **Front: "Carregar mais" busca 12 por vez; a atualização automática busca só a primeira página a cada 2 min** (`REFRESH_MS` em `index.html`, igual ao intervalo do servidor). Não diminuir o intervalo nem re-buscar tudo o que já foi carregado.
 - **Voltar no tempo é limitado** ao que os feeds trazem (em geral 20 a 100 notícias por site). Isso é esperado, não é bug.
-- **Fotos bloqueadas** (Gazeta Esportiva bloqueia hotlink; ESPN não envia foto) mostram ⚽. Não fazer proxy das imagens pelo servidor: contorna a proteção do site e gasta nossa banda.
+- **Fotos bloqueadas** (Gazeta Esportiva bloqueia hotlink; ESPN não envia foto) mostram a chamada "Ler a matéria no <site> →". Não fazer proxy das imagens pelo servidor: contorna a proteção do site e gasta nossa banda.
 
 ## graphify
 

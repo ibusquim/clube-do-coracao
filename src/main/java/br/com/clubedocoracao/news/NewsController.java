@@ -10,6 +10,7 @@ import java.util.List;
 @RestController
 public class NewsController {
 
+    // Caps response size per request (bandwidth); see "Decisões de custo" in CLAUDE.md.
     static final int MAX_LIMIT = 50;
 
     private final NewsService news;

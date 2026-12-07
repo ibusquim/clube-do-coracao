@@ -1,3 +1,15 @@
+## Decisões de custo e desempenho (não mudar sem medir)
+
+O site vai ao ar em hospedagem gratuita, então banda e processamento são limitados. Estas escolhas são intencionais:
+
+- **Feeds lidos só no servidor, a cada 2 min** (`NewsService`, `news.refresh-ms`). O custo é fixo (6 feeds a cada 2 min), não cresce com o número de visitantes. Nunca buscar feeds a cada requisição do usuário.
+- **Notícias em memória, substituídas a cada atualização** (`bySource`). A memória não cresce (~230 notícias). Não acumular notícias em memória: histórico antigo exige banco (issue #4).
+- **API paginada** (`GET /api/news?source=&offset=&limit=`, máximo `MAX_LIMIT = 50`). Não devolver a lista inteira: antes eram ~140 KB por visita (~40 KB com gzip); a primeira página tem ~2 KB com gzip.
+- **Gzip ligado** em `application.properties` (`server.compression.*`).
+- **Front: "Carregar mais" busca 12 por vez; a atualização automática busca só a primeira página a cada 2 min** (`REFRESH_MS` em `index.html`, igual ao intervalo do servidor). Não diminuir o intervalo nem re-buscar tudo o que já foi carregado.
+- **Voltar no tempo é limitado** ao que os feeds trazem (em geral 20 a 100 notícias por site). Isso é esperado, não é bug.
+- **Fotos bloqueadas** (Gazeta Esportiva bloqueia hotlink; ESPN não envia foto) mostram ⚽. Não fazer proxy das imagens pelo servidor: contorna a proteção do site e gasta nossa banda.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

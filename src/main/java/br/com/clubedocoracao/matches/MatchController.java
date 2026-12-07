@@ -22,20 +22,22 @@ public class MatchController {
     }
 
     /** live = true: items are games in progress; false: the next scheduled games. */
-    public record MatchPage(Instant updatedAt, boolean live, List<Match> items) {
+    public record MatchPage(Instant updatedAt, boolean live, List<String> leagues, List<Match> items) {
     }
 
     @GetMapping("/api/jogos")
     public MatchPage list(@RequestParam(required = false) String q,
+                          @RequestParam(required = false) String league,
                           @RequestParam(defaultValue = "10") int limit) {
         String term = q == null ? "" : fold(q.strip());
         List<Match> mine = matches.matches().stream()
+                .filter(m -> league == null || league.isBlank() || m.league().equals(league))
                 .filter(m -> fold(m.home().name()).contains(term) || fold(m.away().name()).contains(term))
                 .sorted(Comparator.comparing(Match::date, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         List<Match> live = mine.stream().filter(m -> m.state().equals("in")).toList();
         List<Match> items = live.isEmpty() ? mine.stream().filter(m -> m.state().equals("pre")).toList() : live;
-        return new MatchPage(matches.updatedAt(), !live.isEmpty(), items.subList(0, Math.min(items.size(), Math.clamp(limit, 1, MAX_LIMIT))));
+        return new MatchPage(matches.updatedAt(), !live.isEmpty(), matches.leagues(), items.subList(0, Math.min(items.size(), Math.clamp(limit, 1, MAX_LIMIT))));
     }
 
     // "gremio" finds "Grêmio".

@@ -19,7 +19,10 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPInputStream;
 
 @Service
@@ -28,7 +31,13 @@ public class MatchService {
     private static final Logger log = LoggerFactory.getLogger(MatchService.class);
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
     // Free public ESPN API, no key (unofficial: may change without notice). dates=YYYYMM returns the whole month.
-    private static final String SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard?dates=";
+    private static final String SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/soccer/%s/scoreboard?dates=%s";
+    // Display name -> ESPN league code. Order here is the order of the filter chips.
+    static final Map<String, String> LEAGUES = new LinkedHashMap<>();
+    static {
+        LEAGUES.put("Brasileirão", "bra.1");
+        LEAGUES.put("Premier League", "eng.1");
+    }
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
     // With no game live or about to start, ESPN is read only this often.
     private static final Duration IDLE = Duration.ofMinutes(10);
@@ -41,11 +50,16 @@ public class MatchService {
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
-    private volatile List<Match> matches = List.of();
+    // Per-league cache: a league that fails keeps its last good games.
+    private final Map<String, List<Match>> byLeague = new ConcurrentHashMap<>();
     private volatile Instant updatedAt;
 
     public List<Match> matches() {
-        return matches;
+        return byLeague.values().stream().flatMap(List::stream).toList();
+    }
+
+    public List<String> leagues() {
+        return List.copyOf(LEAGUES.keySet());
     }
 
     public Instant updatedAt() {
@@ -56,16 +70,18 @@ public class MatchService {
     @Scheduled(fixedDelayString = "${matches.refresh-ms:30000}")
     public void refresh() {
         Instant now = Instant.now();
-        if (updatedAt != null && !busy(matches, now) && updatedAt.isAfter(now.minus(IDLE))) return;
-        try {
-            var month = YearMonth.now(BRASILIA);
-            List<Match> all = new ArrayList<>(fetch(month));
-            all.addAll(fetch(month.plusMonths(1)));
-            matches = List.copyOf(all);
-            updatedAt = now;
-        } catch (Exception e) {
-            log.warn("Falha ao atualizar jogos: {}", e.toString()); // keeps the last good list
-        }
+        if (updatedAt != null && !busy(matches(), now) && updatedAt.isAfter(now.minus(IDLE))) return;
+        var month = YearMonth.now(BRASILIA);
+        LEAGUES.forEach((name, code) -> {
+            try {
+                List<Match> all = new ArrayList<>(fetch(name, code, month));
+                all.addAll(fetch(name, code, month.plusMonths(1)));
+                byLeague.put(name, List.copyOf(all));
+            } catch (Exception e) {
+                log.warn("Falha ao atualizar jogos de {}: {}", name, e.toString());
+            }
+        });
+        updatedAt = now;
     }
 
     static boolean busy(List<Match> list, Instant now) {
@@ -74,18 +90,18 @@ public class MatchService {
                 && m.date().isBefore(now.plus(KICKOFF_SOON)) && m.date().isAfter(now.minus(STALE))));
     }
 
-    private List<Match> fetch(YearMonth month) throws Exception {
-        var req = HttpRequest.newBuilder(URI.create(SCOREBOARD + month.format(MONTH))).timeout(Duration.ofSeconds(15))
+    private List<Match> fetch(String league, String code, YearMonth month) throws Exception {
+        var req = HttpRequest.newBuilder(URI.create(SCOREBOARD.formatted(code, month.format(MONTH)))).timeout(Duration.ofSeconds(15))
                 .header("User-Agent", "ClubeDoCoracao/1.0").build();
         var res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
         if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
         boolean gzip = res.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase).isPresent();
         try (InputStream body = gzip ? new GZIPInputStream(res.body()) : res.body()) { // ESPN sends gzip unasked
-            return parse(body);
+            return parse(league, body);
         }
     }
 
-    static List<Match> parse(InputStream json) {
+    static List<Match> parse(String league, InputStream json) {
         List<Match> out = new ArrayList<>();
         for (JsonNode e : JSON.readTree(json).path("events")) {
             JsonNode game = e.path("competitions").path(0);
@@ -97,7 +113,7 @@ public class MatchService {
             }
             if (home == null || away == null) continue;
             JsonNode status = e.path("status");
-            out.add(new Match(e.path("id").asString(""), date(e.path("date").asString("")),
+            out.add(new Match(e.path("id").asString(""), league, date(e.path("date").asString("")),
                     status.path("type").path("state").asString(""), status.path("displayClock").asString(""),
                     status.path("type").path("shortDetail").asString(""), home, away,
                     game.path("venue").path("fullName").asString(""),

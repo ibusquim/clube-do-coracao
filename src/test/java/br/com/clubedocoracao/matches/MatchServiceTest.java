@@ -25,12 +25,13 @@ class MatchServiceTest {
                   {"id":"2","date":"bad","status":{},"competitions":[{"competitors":[]}]}
                 ]}
                 """;
-        var list = MatchService.parse(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+        var list = MatchService.parse("Brasileirão", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
 
         assertEquals(1, list.size());
         var m = list.getFirst();
         assertEquals(Instant.parse("2026-12-03T00:30:00Z"), m.date());
         assertEquals("in", m.state());
+        assertEquals("Brasileirão", m.league());
         assertEquals("67'", m.clock());
         assertEquals("Athletico-PR", m.home().name());
         assertNull(m.home().logo());
@@ -56,7 +57,7 @@ class MatchServiceTest {
     }
 
     static Match game(String state, Instant date, String home, String away) {
-        return new Match(home + away, date, state, "", "", new Match.Side(home, null, "0"),
+        return new Match(home + away, home.equals("Arsenal") ? "Premier League" : "Brasileirão", date, state, "", "", new Match.Side(home, null, "0"),
                 new Match.Side(away, null, "0"), "", "");
     }
 }

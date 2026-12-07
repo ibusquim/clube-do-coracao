@@ -27,12 +27,12 @@ class MatchControllerTest {
                 game("post", T.minusSeconds(9000), "Santos", "Vasco"),
                 game("pre", T.plusSeconds(7200), "Bahia", "Remo"),
                 game("pre", T.plusSeconds(3600), "Grêmio", "Inter")));
-        var upcoming = controller.list(null, 10);
+        var upcoming = controller.list(null, null, 10);
         assertFalse(upcoming.live());
         assertEquals(List.of("Grêmio", "Bahia"), upcoming.items().stream().map(m -> m.home().name()).toList());
 
         fake.add(game("in", T, "Palmeiras", "Grêmio"));
-        var live = controller.list(null, 10);
+        var live = controller.list(null, null, 10);
         assertTrue(live.live());
         assertEquals("Palmeiras", live.items().getFirst().home().name());
         assertEquals(1, live.items().size());
@@ -41,9 +41,18 @@ class MatchControllerTest {
     @Test
     void searchIgnoresAccentsAndCaseAndLimitIsClamped() {
         fake.addAll(List.of(game("pre", T, "Grêmio", "Inter"), game("pre", T, "Bahia", "Remo")));
-        assertEquals("Grêmio", controller.list(" GREMIO ", 10).items().getFirst().home().name());
-        assertEquals(1, controller.list("remo", 10).items().size());
-        assertEquals(0, controller.list("xyz", 10).items().size());
-        assertEquals(1, controller.list(null, -5).items().size());
+        assertEquals("Grêmio", controller.list(" GREMIO ", null, 10).items().getFirst().home().name());
+        assertEquals(1, controller.list("remo", null, 10).items().size());
+        assertEquals(0, controller.list("xyz", null, 10).items().size());
+        assertEquals(1, controller.list(null, null, -5).items().size());
+    }
+
+    @Test
+    void filtersByLeague() {
+        fake.addAll(List.of(game("pre", T, "Grêmio", "Inter"), game("pre", T, "Arsenal", "Chelsea")));
+        var page = controller.list(null, "Premier League", 10);
+        assertEquals(List.of("Arsenal"), page.items().stream().map(m -> m.home().name()).toList());
+        assertEquals(List.of("Brasileirão", "Premier League"), page.leagues());
+        assertEquals(2, controller.list(null, "", 10).items().size());
     }
 }

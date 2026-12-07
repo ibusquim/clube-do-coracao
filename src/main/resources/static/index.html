@@ -150,6 +150,8 @@
     .search { display: flex; align-items: center; gap: 10px; max-width: 420px; margin-bottom: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; }
     .search:focus-within { border-color: var(--accent); }
     .search input { flex: 1; background: none; border: 0; color: var(--text); font: 500 15px Inter, sans-serif; padding: 12px 0; outline: none; }
+    .filters.compact { margin-bottom: 12px; }
+    .match .meta { align-items: center; }
     .grid.matches { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 
     .empty { color: var(--muted); padding: 40px 0; }
@@ -188,7 +190,8 @@
 <main>
   <section id="inicio">
     <div class="wrap">
-      <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos">Ver todos os jogos →</a></div>
+      <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos →</a></div>
+      <div class="filters compact" id="home-leagues" role="group" aria-label="Ver jogos do campeonato"></div>
       <div class="strip" id="strip" aria-live="polite"></div>
     </div>
     <div class="scene" id="scene">
@@ -196,7 +199,7 @@
         <div class="lights"></div>
         <div class="headline">
           <h1>Futebol é <em>paixão</em>.<br>Aqui é sua casa.</h1>
-          <p>As principais notícias do futebol em um só lugar, atualizadas o tempo todo.</p>
+          <p>Placares ao vivo do Brasileirão e da Premier League e as principais notícias do futebol, atualizados o tempo todo.</p>
         </div>
         <div class="pitch-wrap" aria-hidden="true">
           <div class="pitch"><div class="area l"></div><div class="area r"></div><div class="goal"></div><div class="ball">⚽</div></div>
@@ -223,7 +226,8 @@
   </section>
 
   <section id="jogos" class="wrap page-head" hidden>
-    <h2 class="section"><span data-scores-title>Jogos</span> <span class="live" data-scores-updated>Brasileirão Série A</span></h2>
+    <h2 class="section"><span data-scores-title>Jogos</span> <span class="live" data-scores-updated>ao vivo</span></h2>
+    <div class="filters" id="leagues" role="group" aria-label="Campeonato"></div>
     <label class="search"><span aria-hidden="true">🔍</span><input id="team" type="search" placeholder="Buscar time" aria-label="Buscar time" autocomplete="off"></label>
     <div class="grid matches" id="games" aria-live="polite"></div>
   </section>
@@ -497,10 +501,33 @@
   function matchCard(m, asLink) {
     const live = m.state === 'in';
     const c = el(asLink ? 'a' : 'div', 'match');
-    if (asLink) c.href = '#jogos';
-    c.append(el('span', live ? 'when on' : 'when', when(m)), side(m.home, live), side(m.away, live));
+    if (asLink) { c.href = '#jogos'; c.onclick = () => pickLeague(m.league); }
+    const meta = el('div', 'meta');
+    meta.append(el('span', 'tag', m.league), el('span', live ? 'when on' : 'when', when(m)));
+    c.append(meta, side(m.home, live), side(m.away, live));
     if (m.venue) c.append(el('span', 'venue', '🏟 ' + [m.venue, m.city].filter(Boolean).join(' · ')));
     return c;
+  }
+
+  let leagues = [];
+  let league = 'Todos';
+
+  // Chips on the home open the games page already filtered.
+  function pickLeague(l) {
+    league = l;
+    renderLeagues();
+    if (location.hash === '#jogos') loadMatches(); else location.hash = '#jogos';
+  }
+
+  function renderLeagues() {
+    for (const [id, all] of [['leagues', true], ['home-leagues', false]]) {
+      document.getElementById(id).replaceChildren(...(all ? ['Todos', ...leagues] : leagues).map(l => {
+        const b = el('button', 'chip', l);
+        if (all) b.setAttribute('aria-pressed', l === league);
+        b.onclick = () => pickLeague(l);
+        return b;
+      }));
+    }
   }
 
   let teamTimer;
@@ -508,15 +535,17 @@
     const onPage = location.hash === '#jogos';
     const target = onPage ? games : strip;
     const q = new URLSearchParams({ limit: onPage ? 50 : 10 });
+    if (onPage && league !== 'Todos') q.set('league', league);
     if (onPage && team.value.trim()) q.set('q', team.value.trim());
     try {
       const res = await fetch('/api/jogos?' + q);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       target.replaceChildren(...data.items.map(m => matchCard(m, !onPage)));
-      if (!data.items.length) target.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : 'Nenhum jogo ao vivo ou agendado no momento.'));
+      if (!data.items.length) target.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum jogo ao vivo ou agendado no momento.`));
       document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
-      document.querySelector('[data-scores-updated]').textContent = `Brasileirão Série A · atualizado ${ago(data.updatedAt) || 'agora'}`;
+      document.querySelector('[data-scores-updated]').textContent = `ao vivo · atualizado ${ago(data.updatedAt) || 'agora'}`;
+      if (leagues.join() !== data.leagues.join()) { leagues = data.leagues; renderLeagues(); }
     } catch (e) {
       console.error('Falha ao carregar jogos', e);
       if (!target.querySelector('.match')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));

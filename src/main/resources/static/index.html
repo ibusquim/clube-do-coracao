@@ -144,6 +144,7 @@
     .match .venue { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
     /* Home ticker: cards glide right-to-left forever; edges fade out, no scrollbar. Pauses on hover/focus. */
     .ticker { overflow: hidden; padding: 6px 0 14px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+    .ticker > .empty { padding-left: 20px; padding-right: 20px; max-width: 1180px; margin: 0 auto; }
     .ticker-track { display: flex; gap: 14px; width: max-content; animation: glide var(--ticker-s, 40s) linear infinite, rise .8s ease-out both; }
     .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
     .ticker .match { flex: 0 0 250px; transition: transform .35s ease, border-color .35s ease, box-shadow .35s ease; }
@@ -179,7 +180,7 @@
       .track, .slide .photo, .card, .card .img .photo { transition: none; }
       .hint::after { animation: none; }
       .ticker { -webkit-mask-image: none; mask-image: none; }
-      .ticker-track { animation: none; flex-wrap: wrap; width: auto; }
+      .ticker-track { animation: none; padding: 0 20px; }
     }
   </style>
 </head>
@@ -199,8 +200,8 @@
   <section id="inicio">
     <div class="wrap">
       <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos →</a></div>
-      <div class="ticker" id="strip" role="region" aria-label="Jogos passando na tela"></div>
     </div>
+    <div class="ticker" id="strip" role="region" aria-label="Jogos passando na tela"></div>
     <div class="scene" id="scene">
       <div class="stage">
         <div class="lights"></div>
@@ -546,6 +547,17 @@
     return res.json();
   }
 
+  // Less motion asked: no sliding; every 6 s the row fades and swaps to the next games.
+  setInterval(() => {
+    const t = strip.querySelector('.ticker-track');
+    if (!reducedMotion || !t || t.children.length < 2 || document.hidden || strip.matches(':hover, :focus-within')) return;
+    t.animate([{ opacity: 1 }, { opacity: 0 }], 300).onfinish = () => {
+      const shown = Math.max(1, Math.floor(strip.clientWidth / 264)); // card 250px + gap 14px
+      for (let i = 0; i < shown; i++) t.append(t.firstElementChild);
+      t.animate([{ opacity: 0 }, { opacity: 1 }], 300);
+    };
+  }, 6000);
+
   // Home ticker: the list is repeated so the loop never shows a gap, then doubled for a seamless -50% slide.
   function renderTicker(items) {
     const key = JSON.stringify(items);
@@ -590,7 +602,7 @@
   // Only the first page is re-fetched; it replaces its games (fresh scores) and keeps the ones loaded below.
   async function loadMatches() {
     const onPage = location.hash === '#jogos';
-    const q = new URLSearchParams({ limit: onPage ? PAGE_SIZE : 10 });
+    const q = new URLSearchParams({ limit: onPage ? PAGE_SIZE : 30 });
     if (onPage && league !== 'Todos') q.set('league', league);
     if (onPage && team.value.trim()) q.set('q', team.value.trim());
     try {

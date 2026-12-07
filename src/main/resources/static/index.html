@@ -142,15 +142,21 @@
     .side img { width: 24px; height: 24px; object-fit: contain; }
     .side .score { font-family: "Bebas Neue", sans-serif; font-size: 26px; line-height: 1; min-width: 18px; text-align: right; }
     .match .venue { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
-    .strip { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 8px; scroll-snap-type: x mandatory; }
-    .strip .match { flex: 0 0 240px; scroll-snap-align: start; }
+    /* Home ticker: cards glide right-to-left forever; edges fade out, no scrollbar. Pauses on hover/focus. */
+    .ticker { overflow: hidden; padding: 6px 0 14px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+    .ticker-track { display: flex; gap: 14px; width: max-content; animation: glide var(--ticker-s, 40s) linear infinite, rise .8s ease-out both; }
+    .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+    .ticker .match { flex: 0 0 250px; transition: transform .35s ease, border-color .35s ease, box-shadow .35s ease; }
+    .ticker .match:hover, .ticker .match:focus-visible { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 40px rgba(var(--glow),.14); }
+    .ticker .match:has(.when.on) { border-color: rgba(255,255,255,.45); box-shadow: 0 0 24px rgba(var(--glow),.12); }
+    @keyframes glide { to { transform: translateX(calc(-50% - 7px)); } }
+    @keyframes rise { from { opacity: 0; translate: 0 16px; } }
     .scores-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 12px; }
     .scores-head h2 { font-family: "Bebas Neue", sans-serif; font-size: 28px; letter-spacing: 1px; margin: 0; }
     .scores-head a { font-size: 14px; font-weight: 600; color: var(--muted); }
     .search { display: flex; align-items: center; gap: 10px; max-width: 420px; margin-bottom: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; }
     .search:focus-within { border-color: var(--accent); }
     .search input { flex: 1; background: none; border: 0; color: var(--text); font: 500 15px Inter, sans-serif; padding: 12px 0; outline: none; }
-    .filters.compact { margin-bottom: 12px; }
     .match .meta { align-items: center; }
     .grid.matches { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 
@@ -172,6 +178,8 @@
       .stage { position: relative; top: 0; min-height: calc(100vh - var(--header)); }
       .track, .slide .photo, .card, .card .img .photo { transition: none; }
       .hint::after { animation: none; }
+      .ticker { -webkit-mask-image: none; mask-image: none; }
+      .ticker-track { animation: none; flex-wrap: wrap; width: auto; }
     }
   </style>
 </head>
@@ -191,8 +199,7 @@
   <section id="inicio">
     <div class="wrap">
       <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos →</a></div>
-      <div class="filters compact" id="home-leagues" role="group" aria-label="Ver jogos do campeonato"></div>
-      <div class="strip" id="strip" aria-live="polite"></div>
+      <div class="ticker" id="strip" role="region" aria-label="Jogos passando na tela"></div>
     </div>
     <div class="scene" id="scene">
       <div class="stage">
@@ -230,6 +237,7 @@
     <div class="filters" id="leagues" role="group" aria-label="Campeonato"></div>
     <label class="search"><span aria-hidden="true">🔍</span><input id="team" type="search" placeholder="Buscar time" aria-label="Buscar time" autocomplete="off"></label>
     <div class="grid matches" id="games" aria-live="polite"></div>
+    <div class="more" id="games-more"></div>
   </section>
 
   <section id="noticias" class="wrap page-head" hidden>
@@ -511,48 +519,100 @@
 
   let leagues = [];
   let league = 'Todos';
+  let matchItems = [];
+  let matchTotal = 0;
+  let tickerKey = '';
 
-  // Chips on the home open the games page already filtered.
+  // Home cards open the games page already filtered by their league.
   function pickLeague(l) {
     league = l;
+    matchItems = [];
     renderLeagues();
     if (location.hash === '#jogos') loadMatches(); else location.hash = '#jogos';
   }
 
   function renderLeagues() {
-    for (const [id, all] of [['leagues', true], ['home-leagues', false]]) {
-      document.getElementById(id).replaceChildren(...(all ? ['Todos', ...leagues] : leagues).map(l => {
-        const b = el('button', 'chip', l);
-        if (all) b.setAttribute('aria-pressed', l === league);
-        b.onclick = () => pickLeague(l);
-        return b;
-      }));
+    document.getElementById('leagues').replaceChildren(...['Todos', ...leagues].map(l => {
+      const b = el('button', 'chip', l);
+      b.setAttribute('aria-pressed', l === league);
+      b.onclick = () => pickLeague(l);
+      return b;
+    }));
+  }
+
+  async function matchApi(params) {
+    const res = await fetch('/api/jogos?' + new URLSearchParams(params));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  // Home ticker: the list is repeated so the loop never shows a gap, then doubled for a seamless -50% slide.
+  function renderTicker(items) {
+    const key = JSON.stringify(items);
+    if (key === tickerKey) return; // unchanged: keep the animation running smoothly
+    tickerKey = key;
+    if (!items.length) { strip.replaceChildren(el('p', 'empty', 'Nenhum jogo ao vivo ou agendado no momento.')); return; }
+    const track = el('div', 'ticker-track');
+    if (reducedMotion) {
+      track.append(...items.map(m => matchCard(m, true)));
+    } else {
+      const base = [];
+      while (base.length < 8) base.push(...items);
+      const copy = base.map(m => matchCard(m, true));
+      copy.forEach(c => { c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; });
+      track.append(...base.map(m => matchCard(m, true)), ...copy);
+      track.style.setProperty('--ticker-s', base.length * 5 + 's');
+    }
+    strip.replaceChildren(track);
+  }
+
+  function renderGames(q) {
+    games.replaceChildren(...matchItems.map(m => matchCard(m, false)));
+    if (!matchItems.length) games.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum jogo ao vivo ou agendado no momento.`));
+    const more = document.getElementById('games-more');
+    more.replaceChildren();
+    if (matchItems.length && matchItems.length < matchTotal) {
+      const b = el('button', 'btn', 'Carregar mais');
+      b.onclick = async () => {
+        b.disabled = true; b.textContent = 'Carregando…';
+        try {
+          const data = await matchApi({ ...Object.fromEntries(q), offset: matchItems.length });
+          const seen = new Set(matchItems.map(m => m.id));
+          matchItems = [...matchItems, ...data.items.filter(m => !seen.has(m.id))]; matchTotal = data.total;
+        } catch (e) { console.error('Falha ao carregar mais jogos', e); }
+        renderGames(q);
+      };
+      more.append(b);
     }
   }
 
   let teamTimer;
+  // Only the first page is re-fetched; it replaces its games (fresh scores) and keeps the ones loaded below.
   async function loadMatches() {
     const onPage = location.hash === '#jogos';
-    const target = onPage ? games : strip;
-    const q = new URLSearchParams({ limit: onPage ? 50 : 10 });
+    const q = new URLSearchParams({ limit: onPage ? PAGE_SIZE : 10 });
     if (onPage && league !== 'Todos') q.set('league', league);
     if (onPage && team.value.trim()) q.set('q', team.value.trim());
     try {
-      const res = await fetch('/api/jogos?' + q);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      target.replaceChildren(...data.items.map(m => matchCard(m, !onPage)));
-      if (!data.items.length) target.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum jogo ao vivo ou agendado no momento.`));
+      const data = await matchApi(q);
+      if (onPage) {
+        const fresh = new Set(data.items.map(m => m.id));
+        matchItems = [...data.items, ...matchItems.filter(m => !fresh.has(m.id))]; matchTotal = data.total;
+        renderGames(q);
+      } else {
+        renderTicker(data.items);
+      }
       document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
       document.querySelector('[data-scores-updated]').textContent = `ao vivo · atualizado ${ago(data.updatedAt) || 'agora'}`;
       if (leagues.join() !== data.leagues.join()) { leagues = data.leagues; renderLeagues(); }
     } catch (e) {
       console.error('Falha ao carregar jogos', e);
+      const target = onPage ? games : strip;
       if (!target.querySelector('.match')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
     }
   }
 
-  team.addEventListener('input', () => { clearTimeout(teamTimer); teamTimer = setTimeout(loadMatches, 300); });
+  team.addEventListener('input', () => { clearTimeout(teamTimer); teamTimer = setTimeout(() => { matchItems = []; loadMatches(); }, 300); });
   // Polls only while a page with scores is open and the tab is visible.
   setInterval(() => { if (!document.hidden && location.hash !== '#noticias') loadMatches(); }, MATCH_REFRESH_MS);
 

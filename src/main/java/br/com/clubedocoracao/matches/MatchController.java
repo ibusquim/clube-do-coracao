@@ -22,12 +22,13 @@ public class MatchController {
     }
 
     /** live = true: items are games in progress; false: the next scheduled games. */
-    public record MatchPage(Instant updatedAt, boolean live, List<String> leagues, List<Match> items) {
+    public record MatchPage(Instant updatedAt, boolean live, int total, List<String> leagues, List<Match> items) {
     }
 
     @GetMapping("/api/jogos")
     public MatchPage list(@RequestParam(required = false) String q,
                           @RequestParam(required = false) String league,
+                          @RequestParam(defaultValue = "0") int offset,
                           @RequestParam(defaultValue = "10") int limit) {
         String term = q == null ? "" : fold(q.strip());
         List<Match> mine = matches.matches().stream()
@@ -37,7 +38,9 @@ public class MatchController {
                 .toList();
         List<Match> live = mine.stream().filter(m -> m.state().equals("in")).toList();
         List<Match> items = live.isEmpty() ? mine.stream().filter(m -> m.state().equals("pre")).toList() : live;
-        return new MatchPage(matches.updatedAt(), !live.isEmpty(), matches.leagues(), items.subList(0, Math.min(items.size(), Math.clamp(limit, 1, MAX_LIMIT))));
+        int from = Math.clamp(offset, 0, items.size());
+        int to = Math.min(items.size(), from + Math.clamp(limit, 1, MAX_LIMIT));
+        return new MatchPage(matches.updatedAt(), !live.isEmpty(), items.size(), matches.leagues(), items.subList(from, to));
     }
 
     // "gremio" finds "Grêmio".

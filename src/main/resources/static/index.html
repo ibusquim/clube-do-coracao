@@ -89,8 +89,8 @@
     .track { display: flex; transition: transform .7s cubic-bezier(.65,0,.35,1); }
     .slide { flex: 0 0 100%; position: relative; aspect-ratio: 21/9; min-height: 320px; text-decoration: none; display: block;
       background: linear-gradient(135deg, #0d0d0d, #1c1c1c); overflow: hidden; }
-    .slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; transform: scale(1.04); transition: transform 6s linear; }
-    .slide.active img { transform: scale(1.12); }
+    .slide .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; transform: scale(1.04); transition: transform 6s linear; }
+    .slide.active .photo { transform: scale(1.12); }
     .slide .shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.92) 8%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.1)); }
     .slide .info { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 32px 44px; max-width: 880px; }
     .slide h3 { font-size: clamp(22px, 3vw, 34px); line-height: 1.15; margin: 10px 0 10px; }
@@ -112,10 +112,15 @@
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; text-decoration: none; display: flex; flex-direction: column; transition: transform .2s, border-color .2s, box-shadow .2s; }
     .card:hover, .card:focus-visible { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 14px 40px rgba(var(--glow),.12); outline: none; }
     .card .img { aspect-ratio: 16/9; background: linear-gradient(135deg, var(--panel-2), #1c1c1c); display: grid; place-items: center; overflow: hidden; position: relative; }
-    .cta { font-size: 15px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 10px 18px; transition: background .2s, color .2s; }
+    /* Cover fallback when there is no photo or the site blocks it: source logo + call-to-action. */
+    .fallback { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .source-logo { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+    .slide .fallback { position: absolute; inset: 0 0 45% 0; justify-content: center; z-index: 1; }
+    .slide .source-logo { width: 112px; height: 112px; border-radius: 26px; }
+    .cta { font-size: 14px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 10px 18px; transition: background .2s, color .2s; }
     .card:hover .cta, .card:focus-visible .cta { background: var(--accent); color: #000; }
-    .card .img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
-    .card:hover .img img { transform: scale(1.05); }
+    .card .img .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+    .card:hover .img .photo { transform: scale(1.05); }
     .card .body { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
     .meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
     .tag { color: var(--accent-2); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; font-size: 12px; }
@@ -143,7 +148,7 @@
       html { scroll-behavior: auto; }
       .scene { height: auto; }
       .stage { position: relative; top: 0; min-height: calc(100vh - var(--header)); }
-      .track, .slide img, .card, .card .img img { transition: none; }
+      .track, .slide .photo, .card, .card .img .photo { transition: none; }
       .hint::after { animation: none; }
     }
   </style>
@@ -233,10 +238,23 @@
   // Some sites block their photos on other domains (e.g. Gazeta): on error the image is removed and the fallback shows.
   const photo = (url, eager) => {
     const pic = el('img');
-    pic.src = url; pic.alt = ''; pic.loading = eager ? 'eager' : 'lazy';
+    pic.className = 'photo'; pic.src = url; pic.alt = ''; pic.loading = eager ? 'eager' : 'lazy';
     pic.onerror = () => pic.remove();
     return pic;
   };
+
+  const LOGOS = { 'ge': 'ge', 'ESPN': 'espn', 'Gazeta Esportiva': 'gazeta', 'Trivela': 'trivela', 'Metrópoles': 'metropoles', 'Placar': 'placar' };
+
+  function fallback(n, withCta) {
+    const box = el('div', 'fallback');
+    if (LOGOS[n.source]) {
+      const logo = el('img', 'source-logo');
+      logo.src = `/logos/${LOGOS[n.source]}.png`; logo.alt = `Logo ${n.source}`;
+      box.append(logo);
+    }
+    if (withCta) box.append(el('span', 'cta', `Ler a matéria no ${n.source} →`));
+    return box;
+  }
 
   const link = (n, cls) => {
     const a = el('a', cls);
@@ -248,7 +266,7 @@
   function card(n) {
     const a = link(n, 'card');
     const img = el('div', 'img');
-    img.append(el('span', 'cta', `Ler a matéria no ${n.source} →`));
+    img.append(fallback(n, true));
     if (n.image) img.append(photo(n.image));
     const body = el('div', 'body');
     const meta = el('div', 'meta');
@@ -296,7 +314,7 @@
     a.setAttribute('role', 'group');
     a.setAttribute('aria-roledescription', 'slide');
     a.setAttribute('aria-label', `${i + 1} de ${slides.length}`);
-    if (n.image) a.append(photo(n.image, true)); // off-screen slides would never trigger lazy loading
+    a.append(n.image ? photo(n.image, true) : fallback(n, false)); // eager: off-screen slides would never trigger lazy loading
     const info = el('div', 'info');
     const meta = el('div', 'meta');
     meta.append(el('span', 'tag', n.source), el('span', '', ago(n.publishedAt)));

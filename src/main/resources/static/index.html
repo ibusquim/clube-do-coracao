@@ -9,103 +9,154 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #07110c;
-      --panel: #0e1d15;
-      --panel-2: #132a1e;
-      --line: #1f3d2c;
-      --text: #eaf5ee;
-      --muted: #8fb09c;
-      --accent: #2ee87a;
-      --accent-2: #ffd23f;
+      --bg: #000;
+      --panel: #0d0d0d;
+      --panel-2: #171717;
+      --line: #262626;
+      --text: #f5f5f5;
+      --muted: #9b9b9b;
+      --accent: #fff;
+      --accent-2: #d6d6d6;
+      --glow: 255,255,255;
       --radius: 16px;
+      --header: 68px;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--text); background: var(--bg);
-      background-image:
-        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(46,232,122,.18), transparent),
-        repeating-linear-gradient(90deg, transparent 0 80px, rgba(255,255,255,.015) 80px 160px);
-      min-height: 100vh;
-    }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--text); background: var(--bg); min-height: 100vh; }
     a { color: inherit; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-    header { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(12px); background: rgba(7,17,12,.75); border-bottom: 1px solid var(--line); }
-    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
-    .logo { font-family: "Bebas Neue", sans-serif; font-size: 30px; letter-spacing: 1px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
-    .logo span { color: var(--accent); }
+    /* ---------- Header ---------- */
+    header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); background: rgba(0,0,0,.72); border-bottom: 1px solid var(--line); }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: var(--header); gap: 16px; }
+    .logo { white-space: nowrap; font-family: "Bebas Neue", sans-serif; font-size: 30px; letter-spacing: 1px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+    .logo { color: var(--muted); }
+    .logo .name { color: #fff; }
+    .emoji { filter: grayscale(1); }
     nav { display: flex; gap: 6px; }
     nav a { text-decoration: none; padding: 9px 16px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 14px; transition: .2s; }
     nav a:hover { color: var(--text); background: var(--panel-2); }
-    nav a[aria-current="page"] { color: #04110a; background: var(--accent); }
+    nav a[aria-current="page"] { color: #000; background: var(--accent); }
 
-    .hero { padding: 72px 0 40px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
-    .hero h1 { font-family: "Bebas Neue", sans-serif; font-size: clamp(52px, 8vw, 96px); line-height: .9; margin: 0 0 18px; letter-spacing: 1px; }
-    .hero h1 em { font-style: normal; color: var(--accent); }
-    .hero p { color: var(--muted); font-size: 18px; line-height: 1.6; max-width: 520px; margin: 0 0 28px; }
-    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 24px; border-radius: 999px; background: var(--accent); color: #04110a; font-weight: 700; text-decoration: none; transition: transform .2s, box-shadow .2s; }
-    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(46,232,122,.35); }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border: 0; border-radius: 999px; background: var(--accent); color: #000; font: 700 15px Inter, sans-serif; text-decoration: none; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(var(--glow),.35); }
+    .btn:disabled { opacity: .6; cursor: default; transform: none; box-shadow: none; }
 
-    .pitch { aspect-ratio: 4/3; border-radius: 24px; position: relative; overflow: hidden;
-      background: repeating-linear-gradient(90deg, #11502c 0 12.5%, #0f4626 12.5% 25%); border: 3px solid rgba(255,255,255,.7);
-      box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 0 80px rgba(0,0,0,.35); }
-    .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px solid rgba(255,255,255,.7); }
-    .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 26%; aspect-ratio: 1; transform: translate(-50%,-50%); border: 3px solid rgba(255,255,255,.7); border-radius: 50%; }
-    .area { position: absolute; top: 25%; height: 50%; width: 16%; border: 3px solid rgba(255,255,255,.7); }
+    /* ---------- Scroll scene (home) ----------
+       JS writes --p (0 → 1) while the user scrolls through .scene; everything below derives from it. */
+    .scene { --p: 0; height: 260vh; position: relative; }
+    .stage { position: sticky; top: var(--header); height: calc(100vh - var(--header)); overflow: hidden; display: grid; place-items: center;
+      background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(var(--glow), calc(.08 + .14 * var(--p))), transparent 70%), #000; }
+    .lights { position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 8% 4%, rgba(255,255,255,.22), transparent 18%), radial-gradient(circle at 92% 4%, rgba(255,255,255,.22), transparent 18%);
+      opacity: calc(.4 + .6 * var(--p)); }
+    .headline { position: absolute; top: 9%; left: 0; right: 0; text-align: center; padding: 0 20px; z-index: 2;
+      opacity: calc(1 - var(--p) * 2.6); transform: translateY(calc(var(--p) * -140px)); }
+    .headline h1 { font-family: "Bebas Neue", sans-serif; font-size: clamp(54px, 9vw, 120px); line-height: .88; margin: 0 0 14px; letter-spacing: 1px; }
+    .headline h1 em { font-style: normal; color: transparent; -webkit-text-stroke: 2px #fff; }
+    .headline p { color: var(--muted); font-size: 18px; margin: 0 auto; max-width: 560px; line-height: 1.6; }
+
+    .pitch-wrap { perspective: 1100px; width: min(860px, 88vw); margin-top: 18vh; }
+    .pitch { aspect-ratio: 16/10; border-radius: 18px; position: relative; overflow: hidden; transform-origin: 50% 70%;
+      transform: rotateX(calc(62deg - 62deg * var(--p))) translateY(calc(12% - 22% * var(--p))) scale(calc(.82 + .22 * var(--p)));
+      background: repeating-linear-gradient(90deg, #1a1a1a 0 10%, #101010 10% 20%); border: 3px solid rgba(255,255,255,.75);
+      box-shadow: 0 40px 120px rgba(var(--glow),.18), inset 0 0 90px rgba(0,0,0,.45); }
+    .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px solid rgba(255,255,255,.75); }
+    .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; transform: translate(-50%,-50%); border: 3px solid rgba(255,255,255,.75); border-radius: 50%; }
+    .area { position: absolute; top: 22%; height: 56%; width: 14%; border: 3px solid rgba(255,255,255,.75); }
     .area.l { left: -3px; } .area.r { right: -3px; }
-    .ball { position: absolute; font-size: 42px; left: 50%; top: 50%; transform: translate(-50%,-50%); animation: roll 6s ease-in-out infinite; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); z-index: 1; }
-    @keyframes roll {
-      0%,100% { left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(0); }
-      30% { left: 78%; top: 30%; transform: translate(-50%,-50%) rotate(300deg); }
-      60% { left: 25%; top: 68%; transform: translate(-50%,-50%) rotate(-200deg); }
-    }
-    @media (prefers-reduced-motion: reduce) { .ball { animation: none; } }
+    .goal { position: absolute; top: 40%; height: 20%; width: 2.2%; right: -3px; border: 3px solid #fff; background: repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 2px, transparent 2px 6px); }
+    .ball { position: absolute; top: 50%; font-size: clamp(28px, 4vw, 46px); z-index: 1; filter: grayscale(1) drop-shadow(0 8px 6px rgba(0,0,0,.6));
+      left: calc(48% + 49% * var(--p)); transform: translate(-50%, -50%) rotate(calc(var(--p) * 900deg)); }
+    .gol { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 3;
+      font-family: "Bebas Neue", sans-serif; font-size: clamp(80px, 16vw, 220px); color: var(--accent); letter-spacing: 4px;
+      text-shadow: 0 0 40px rgba(var(--glow),.6); opacity: calc((var(--p) - .86) * 8); transform: scale(calc(.6 + .4 * var(--p))); }
+    .hint { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; opacity: calc(1 - var(--p) * 5); }
+    .hint::after { content: "↓"; display: block; text-align: center; margin-top: 6px; animation: bob 1.6s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: translateY(6px); } }
 
-    h2.section { font-family: "Bebas Neue", sans-serif; font-size: 38px; letter-spacing: 1px; margin: 48px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    /* ---------- Section titles ---------- */
+    h2.section { font-family: "Bebas Neue", sans-serif; font-size: 40px; letter-spacing: 1px; margin: 56px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .live { font-family: Inter, sans-serif; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0; font-weight: 500; }
-    .live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 0 rgba(255,77,77,.7); animation: pulse 1.6s infinite; }
-    @keyframes pulse { to { box-shadow: 0 0 0 10px rgba(255,77,77,0); } }
+    .live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0 rgba(255,255,255,.7); animation: pulse 1.6s infinite; }
+    @keyframes pulse { to { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
 
+    /* ---------- Carousel (home) ---------- */
+    .carousel { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+    .track:empty::before { content: "Carregando notícias…"; display: block; padding: 120px 32px; color: var(--muted); }
+    .track { display: flex; transition: transform .7s cubic-bezier(.65,0,.35,1); }
+    .slide { flex: 0 0 100%; position: relative; aspect-ratio: 21/9; min-height: 320px; text-decoration: none; display: block;
+      background: linear-gradient(135deg, #0d0d0d, #1c1c1c); overflow: hidden; }
+    .slide .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; transform: scale(1.04); transition: transform 6s linear; }
+    .slide.active .photo { transform: scale(1.12); }
+    .slide .shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.92) 8%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.1)); }
+    .slide .info { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 32px 44px; max-width: 880px; }
+    .slide h3 { font-size: clamp(22px, 3vw, 34px); line-height: 1.15; margin: 10px 0 10px; }
+    .slide p { margin: 0; color: #cfcfcf; font-size: 15px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .controls { position: absolute; right: 20px; bottom: 16px; display: flex; align-items: center; gap: 8px; z-index: 2; }
+    .dots { display: flex; gap: 6px; margin-right: 8px; }
+    .dots button { width: 8px; height: 8px; padding: 0; border-radius: 999px; border: 0; background: rgba(255,255,255,.35); cursor: pointer; transition: width .3s, background .3s; }
+    .dots button[aria-current="true"] { width: 26px; background: var(--accent); }
+    .ctrl { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.55); color: #fff; cursor: pointer; font-size: 16px; display: grid; place-items: center; }
+    .ctrl:hover { border-color: var(--accent); color: var(--accent); }
+    .progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); width: 0; z-index: 2; }
+    .progress.run { animation: fillbar var(--slide-ms) linear forwards; }
+    @keyframes fillbar { to { width: 100%; } }
+    .home-cta { display: flex; justify-content: center; margin: 36px 0 80px; }
+
+    /* ---------- News grid ---------- */
+    .page-head { padding-top: 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; padding-bottom: 60px; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; text-decoration: none; display: flex; flex-direction: column; transition: transform .2s, border-color .2s; }
-    .card:hover, .card:focus-visible { transform: translateY(-4px); border-color: var(--accent); outline: none; }
-    .card .img { aspect-ratio: 16/9; background: linear-gradient(135deg, var(--panel-2), #0a2a18); display: grid; place-items: center; font-size: 40px; overflow: hidden; position: relative; }
-    .card .img .cta { font-size: 15px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 10px 18px; transition: background .2s, color .2s; }
-    .card:hover .cta, .card:focus-visible .cta { background: var(--accent); color: #04110a; }
-    .card .img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; text-decoration: none; display: flex; flex-direction: column; transition: transform .2s, border-color .2s, box-shadow .2s; }
+    .card:hover, .card:focus-visible { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 14px 40px rgba(var(--glow),.12); outline: none; }
+    .card .img { aspect-ratio: 16/9; background: linear-gradient(135deg, var(--panel-2), #1c1c1c); display: grid; place-items: center; overflow: hidden; position: relative; }
+    /* Cover fallback when there is no photo or the site blocks it: source logo + call-to-action. */
+    .fallback { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .source-logo { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+    .slide .fallback { position: absolute; inset: 0 0 45% 0; justify-content: center; z-index: 1; }
+    .slide .source-logo { width: 112px; height: 112px; border-radius: 26px; }
+    .cta { font-size: 14px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 10px 18px; transition: background .2s, color .2s; }
+    .card:hover .cta, .card:focus-visible .cta { background: var(--accent); color: #000; }
+    .card .img .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+    .card:hover .img .photo { transform: scale(1.05); }
     .card .body { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-    .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-    .tag { color: var(--accent-2); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+    .tag { color: var(--accent-2); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; font-size: 12px; }
     .card h3 { margin: 0; font-size: 17px; line-height: 1.35; }
     .card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-    .featured { grid-template-columns: 2fr 1fr; }
-    .featured .card:first-child { grid-row: span 2; }
-    .featured .card:first-child h3 { font-size: 24px; }
-    .featured .card:first-child .img { aspect-ratio: 16/10; }
-
-    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
-    .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 8px 16px; border-radius: 999px; cursor: pointer; font: 600 13px Inter, sans-serif; }
-    .chip[aria-pressed="true"] { background: var(--accent); color: #04110a; border-color: var(--accent); }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+    .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 8px 16px; border-radius: 999px; cursor: pointer; font: 600 13px Inter, sans-serif; transition: .2s; }
+    .chip:hover { color: var(--text); border-color: #3a3a3a; }
+    .chip[aria-pressed="true"] { background: var(--accent); color: #000; border-color: var(--accent); }
 
     .empty { color: var(--muted); padding: 40px 0; }
     .more { display: flex; justify-content: center; margin: -30px 0 60px; }
-    .more .btn { border: 0; cursor: pointer; font: 700 15px Inter, sans-serif; }
-    .more .btn:disabled { opacity: .6; cursor: default; transform: none; }
     footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 24px 0 40px; }
     [hidden] { display: none !important; }
 
-    @media (max-width: 820px) {
-      .hero { grid-template-columns: 1fr; padding-top: 40px; }
-      .featured { grid-template-columns: 1fr; }
-      .featured .card:first-child { grid-row: auto; }
+    @media (max-width: 720px) {
+      .logo { font-size: 22px; gap: 6px; }
+      nav a { padding: 8px 12px; }
+      .slide { aspect-ratio: 4/5; }
+      .slide .info { padding: 20px 20px 64px; }
+      .controls { left: 20px; right: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .scene { height: auto; }
+      .stage { position: relative; top: 0; min-height: calc(100vh - var(--header)); }
+      .track, .slide .photo, .card, .card .img .photo { transition: none; }
+      .hint::after { animation: none; }
     }
   </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <a class="logo" href="#inicio">⚽ Clube do <span>Coração</span></a>
+    <a class="logo" href="#inicio"><span class="emoji">⚽</span> Clube do <span class="name">Coração</span></a>
     <nav>
       <a href="#inicio">Início</a>
       <a href="#noticias">Notícias</a>
@@ -113,21 +164,40 @@
   </div>
 </header>
 
-<main class="wrap">
+<main>
   <section id="inicio">
-    <div class="hero">
-      <div>
-        <h1>Futebol é <em>paixão</em>.<br>Aqui é sua casa.</h1>
-        <p>As principais notícias do futebol reunidas em um só lugar, atualizadas automaticamente o tempo todo.</p>
-        <a class="btn" href="#noticias">Ver todas as notícias →</a>
+    <div class="scene" id="scene">
+      <div class="stage">
+        <div class="lights"></div>
+        <div class="headline">
+          <h1>Futebol é <em>paixão</em>.<br>Aqui é sua casa.</h1>
+          <p>As principais notícias do futebol em um só lugar, atualizadas o tempo todo.</p>
+        </div>
+        <div class="pitch-wrap" aria-hidden="true">
+          <div class="pitch"><div class="area l"></div><div class="area r"></div><div class="goal"></div><div class="ball">⚽</div></div>
+        </div>
+        <div class="gol" aria-hidden="true">GOL!</div>
+        <div class="hint" aria-hidden="true">Role a tela</div>
       </div>
-      <div class="pitch" aria-hidden="true"><div class="area l"></div><div class="area r"></div><div class="ball">⚽</div></div>
     </div>
-    <h2 class="section">Destaques <span class="live" data-updated>ao vivo</span></h2>
-    <div class="grid featured" id="featured"></div>
+
+    <div class="wrap">
+      <h2 class="section">Destaques <span class="live" data-updated>ao vivo</span></h2>
+      <div class="carousel" id="carousel" role="region" aria-roledescription="carrossel" aria-label="Notícias em destaque">
+        <div class="track" id="track" aria-live="off"></div>
+        <div class="progress" id="progress"></div>
+        <div class="controls">
+          <div class="dots" id="dots"></div>
+          <button class="ctrl" id="prev" aria-label="Notícia anterior">‹</button>
+          <button class="ctrl" id="toggle" aria-label="Pausar">❚❚</button>
+          <button class="ctrl" id="next" aria-label="Próxima notícia">›</button>
+        </div>
+      </div>
+      <div class="home-cta"><a class="btn" href="#noticias">Ver todas as notícias →</a></div>
+    </div>
   </section>
 
-  <section id="noticias" hidden>
+  <section id="noticias" class="wrap page-head" hidden>
     <h2 class="section">Últimas notícias <span class="live" data-updated>ao vivo</span></h2>
     <div class="filters" id="filters"></div>
     <div class="grid" id="all"></div>
@@ -141,11 +211,13 @@
 
 <script>
   const REFRESH_MS = 120_000;
+  const SLIDE_MS = 5_000;
+  const PAGE_SIZE = 12;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let items = [];
   let source = 'Todas';
   let total = 0;
   let sources = [];
-  const PAGE_SIZE = 12;
 
   const ago = iso => {
     if (!iso) return '';
@@ -156,40 +228,163 @@
     return h < 24 ? `há ${h} h` : new Date(iso).toLocaleDateString('pt-BR');
   };
 
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  };
+
+  // Some sites block their photos on other domains (e.g. Gazeta): on error the image is removed and the fallback shows.
+  const photo = (url, eager) => {
+    const pic = el('img');
+    pic.className = 'photo'; pic.src = url; pic.alt = ''; pic.loading = eager ? 'eager' : 'lazy';
+    pic.onerror = () => pic.remove();
+    return pic;
+  };
+
+  const LOGOS = { 'ge': 'ge', 'ESPN': 'espn', 'Gazeta Esportiva': 'gazeta', 'Trivela': 'trivela', 'Metrópoles': 'metropoles', 'Placar': 'placar' };
+
+  function fallback(n, withCta) {
+    const box = el('div', 'fallback');
+    if (LOGOS[n.source]) {
+      const logo = el('img', 'source-logo');
+      logo.src = `/logos/${LOGOS[n.source]}.png`; logo.alt = `Logo ${n.source}`;
+      box.append(logo);
+    }
+    if (withCta) box.append(el('span', 'cta', `Ler a matéria no ${n.source} →`));
+    return box;
+  }
+
+  const link = (n, cls) => {
+    const a = el('a', cls);
+    a.href = n.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  };
+
   // Feed text is external: build with textContent only, never innerHTML.
   function card(n) {
-    const a = document.createElement('a');
-    a.className = 'card'; a.href = n.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    const img = document.createElement('div');
-    img.className = 'img';
-    const cta = document.createElement('span');
-    cta.className = 'cta';
-    cta.textContent = `Ler a matéria no ${n.source} →`;
-    img.append(cta);
-    if (n.image) {
-      const pic = document.createElement('img');
-      pic.src = n.image; pic.alt = ''; pic.loading = 'lazy';
-      // Some sites block their photos on other domains (e.g. Gazeta): keep the call-to-action.
-      pic.onerror = () => pic.remove();
-      img.append(pic);
-    }
-    const body = document.createElement('div'); body.className = 'body';
-    const meta = document.createElement('div'); meta.className = 'meta';
-    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = n.source;
-    const when = document.createElement('span'); when.textContent = ago(n.publishedAt);
-    meta.append(tag, when);
-    const h3 = document.createElement('h3'); h3.textContent = n.title;
-    const p = document.createElement('p'); p.textContent = n.summary;
-    body.append(meta, h3, p);
+    const a = link(n, 'card');
+    const img = el('div', 'img');
+    img.append(fallback(n, true));
+    if (n.image) img.append(photo(n.image));
+    const body = el('div', 'body');
+    const meta = el('div', 'meta');
+    meta.append(el('span', 'tag', n.source), el('span', '', ago(n.publishedAt)));
+    body.append(meta, el('h3', '', n.title), el('p', '', n.summary));
     a.append(img, body);
     return a;
   }
 
-  function fill(el, list) {
-    el.replaceChildren(...list.map(card));
-    if (!list.length) { const d = document.createElement('p'); d.className = 'empty'; d.textContent = 'Carregando notícias…'; el.append(d); }
+  function fill(target, list) {
+    target.replaceChildren(...list.map(card));
+    if (!list.length) target.append(el('p', 'empty', 'Carregando notícias…'));
   }
 
+  /* ---------- Scroll scene ---------- */
+  const scene = document.getElementById('scene');
+  let ticking = false;
+  function onScroll() {
+    if (ticking || scene.offsetParent === null) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const range = scene.offsetHeight - innerHeight;
+      const p = Math.min(1, Math.max(0, (scrollY - scene.offsetTop) / range));
+      scene.style.setProperty('--p', p.toFixed(4));
+      ticking = false;
+    });
+  }
+  if (!reducedMotion) addEventListener('scroll', onScroll, { passive: true });
+
+  /* ---------- Carousel ---------- */
+  const track = document.getElementById('track');
+  const dots = document.getElementById('dots');
+  const progress = document.getElementById('progress');
+  const toggle = document.getElementById('toggle');
+  const carousel = document.getElementById('carousel');
+  carousel.style.setProperty('--slide-ms', SLIDE_MS + 'ms');
+  let slides = [];
+  let current = 0;
+  let timer = null;
+  let paused = reducedMotion; // no auto-advance for users who asked for less motion
+  let hovering = false;
+
+  function slide(n, i) {
+    const a = link(n, 'slide');
+    a.setAttribute('role', 'group');
+    a.setAttribute('aria-roledescription', 'slide');
+    a.setAttribute('aria-label', `${i + 1} de ${slides.length}`);
+    a.append(n.image ? photo(n.image, true) : fallback(n, false)); // eager: off-screen slides would never trigger lazy loading
+    const info = el('div', 'info');
+    const meta = el('div', 'meta');
+    meta.append(el('span', 'tag', n.source), el('span', '', ago(n.publishedAt)));
+    info.append(meta, el('h3', '', n.title), el('p', '', n.summary));
+    a.append(el('div', 'shade'), info);
+    return a;
+  }
+
+  function show(i) {
+    if (!slides.length) return;
+    current = (i + slides.length) % slides.length;
+    track.style.transform = `translateX(-${current * 100}%)`;
+    [...track.children].forEach((s, k) => {
+      s.classList.toggle('active', k === current);
+      s.inert = k !== current; // only the visible slide is reachable by keyboard
+    });
+    [...dots.children].forEach((d, k) => d.setAttribute('aria-current', k === current));
+    schedule();
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    progress.classList.remove('run');
+    if (paused || hovering || slides.length < 2) return;
+    void progress.offsetWidth; // restart the progress-bar animation
+    progress.classList.add('run');
+    timer = setTimeout(() => show(current + 1), SLIDE_MS);
+  }
+
+  function setPaused(value) {
+    paused = value;
+    toggle.textContent = paused ? '▶' : '❚❚';
+    toggle.setAttribute('aria-label', paused ? 'Continuar' : 'Pausar');
+    schedule();
+  }
+
+  // Resolves true only if the photo really loads (Gazeta and Trivela block photos on other sites).
+  const loads = url => new Promise(ok => {
+    if (!url) return ok(false);
+    const i = new Image();
+    i.onload = () => ok(true); i.onerror = () => ok(false);
+    setTimeout(() => ok(false), 4000);
+    i.src = url;
+  });
+
+  async function renderCarousel(list) {
+    // Slides with a working photo first: the carousel is the visual showcase. Browser cache avoids a second download.
+    const ok = await Promise.all(list.map(n => loads(n.image)));
+    const shown = list.map((n, i) => ({ ...n, image: ok[i] ? n.image : null }));
+    slides = [...shown.filter(n => n.image), ...shown.filter(n => !n.image)].slice(0, 8);
+    track.replaceChildren(...slides.map(slide));
+    dots.replaceChildren(...slides.map((_, i) => {
+      const b = el('button');
+      b.setAttribute('aria-label', `Ir para a notícia ${i + 1}`);
+      b.onclick = () => show(i);
+      return b;
+    }));
+    show(Math.min(current, slides.length - 1));
+  }
+
+  document.getElementById('prev').onclick = () => show(current - 1);
+  document.getElementById('next').onclick = () => show(current + 1);
+  toggle.onclick = () => setPaused(!paused);
+  carousel.addEventListener('mouseenter', () => { hovering = true; schedule(); });
+  carousel.addEventListener('mouseleave', () => { hovering = false; schedule(); });
+  carousel.addEventListener('focusin', () => { hovering = true; schedule(); });
+  carousel.addEventListener('focusout', () => { hovering = false; schedule(); });
+  setPaused(paused);
+
+  /* ---------- News list ---------- */
   async function api(params) {
     const q = new URLSearchParams({ limit: PAGE_SIZE, ...params });
     if (source !== 'Todas') q.set('source', source);
@@ -206,8 +401,8 @@
 
   function renderFilters() {
     document.getElementById('filters').replaceChildren(...['Todas', ...sources].map(s => {
-      const b = document.createElement('button');
-      b.className = 'chip'; b.textContent = s; b.setAttribute('aria-pressed', s === source);
+      const b = el('button', 'chip', s);
+      b.setAttribute('aria-pressed', s === source);
       b.onclick = () => { source = s; items = []; renderFilters(); renderList(); refresh(); };
       return b;
     }));
@@ -218,8 +413,7 @@
     const more = document.getElementById('more');
     more.replaceChildren();
     if (items.length && items.length < total) {
-      const b = document.createElement('button');
-      b.className = 'btn'; b.textContent = 'Carregar mais';
+      const b = el('button', 'btn', 'Carregar mais');
       b.onclick = async () => {
         b.disabled = true; b.textContent = 'Carregando…';
         try {
@@ -230,9 +424,7 @@
       };
       more.append(b);
     } else if (items.length) {
-      const p = document.createElement('p'); p.className = 'empty';
-      p.textContent = 'Você chegou ao fim das notícias recentes.';
-      more.append(p);
+      more.append(el('p', 'empty', 'Você chegou ao fim das notícias recentes.'));
     }
   }
 
@@ -241,7 +433,7 @@
     try {
       const data = await api({});
       items = merge(data.items, items); total = data.total;
-      if (source === 'Todas') fill(document.getElementById('featured'), data.items.filter(n => n.image).slice(0, 5));
+      if (source === 'Todas') renderCarousel(data.items);
       if (sources.join() !== data.sources.join()) { sources = data.sources; renderFilters(); }
       renderList();
       document.querySelectorAll('[data-updated]').forEach(e => e.textContent = `ao vivo · atualizado ${ago(data.updatedAt) || 'agora'}`);
@@ -254,12 +446,12 @@
     const page = location.hash === '#noticias' ? 'noticias' : 'inicio';
     document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== page);
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    onScroll();
   }
 
   addEventListener('hashchange', route);
   route();
-  fill(document.getElementById('featured'), []);
   renderFilters();
   refresh();
   setInterval(refresh, REFRESH_MS); // matches the server refresh (2 min)

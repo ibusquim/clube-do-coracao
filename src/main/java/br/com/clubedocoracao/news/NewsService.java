@@ -146,6 +146,7 @@ public class NewsService {
         String plain = rawDesc.replaceAll("<[^>]*>", " ")
                 .replaceAll("O post .*", "") // WordPress footer ("O post X apareceu primeiro em Y")
                 .replaceAll("\\s+", " ").strip();
+        if (plain.equals("null")) return ""; // ESPN sends the literal text "null" when there is no summary
         return plain.length() > 220 ? plain.substring(0, 217).strip() + "…" : plain;
     }
 

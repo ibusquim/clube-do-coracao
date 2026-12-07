@@ -24,7 +24,7 @@ class NewsServiceTest {
                     <media:content url="https://img/media.jpg" medium="image"/>
                     <pubDate>Mon, 07 Dec 2026 00:08:48 -0000</pubDate></item>
                   <item><title>ESPN</title><link>https://espn.com.br/b</link>
-                    <description><![CDATA[<p>Sem imagem <img src="https://img/desc.jpg"></p>]]></description>
+                    <description><![CDATA[<p>null<img src="https://img/desc.jpg"></p>]]></description>
                     <pubDate>Sun, 6 Dec 2026 20:27:10 EST</pubDate></item>
                   <item><title>NFL</title><link>https://ge.globo.com/futebol-americano/x</link></item>
                   <item><title>NBA</title><link>https://placar.com/esportes-americanos/x</link></item>
@@ -38,6 +38,7 @@ class NewsServiceTest {
         assertEquals("Texto do resumo", items.get(0).summary());
         assertEquals(Instant.parse("2026-12-07T00:08:48Z"), items.get(0).publishedAt());
         assertEquals("https://img/desc.jpg", items.get(1).image());
+        assertEquals("", items.get(1).summary());
         assertEquals(Instant.parse("2026-12-06T23:27:10Z"), items.get(1).publishedAt());
     }
 

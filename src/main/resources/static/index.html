@@ -506,19 +506,20 @@
   let teamTimer;
   async function loadMatches() {
     const onPage = location.hash === '#jogos';
+    const target = onPage ? games : strip;
     const q = new URLSearchParams({ limit: onPage ? 50 : 10 });
     if (onPage && team.value.trim()) q.set('q', team.value.trim());
     try {
       const res = await fetch('/api/jogos?' + q);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      const target = onPage ? games : strip;
       target.replaceChildren(...data.items.map(m => matchCard(m, !onPage)));
       if (!data.items.length) target.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : 'Nenhum jogo ao vivo ou agendado no momento.'));
       document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
       document.querySelector('[data-scores-updated]').textContent = `Brasileirão Série A · atualizado ${ago(data.updatedAt) || 'agora'}`;
     } catch (e) {
       console.error('Falha ao carregar jogos', e);
+      if (!target.querySelector('.match')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
     }
   }
 

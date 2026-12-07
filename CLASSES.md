@@ -5,7 +5,29 @@ Este documento apresenta as principais classes inicialmente previstas para o pro
 
 A modelagem poderá ser modificada conforme o desenvolvimento avançar e novas necessidades forem identificadas.
 
-## 1. Usuário
+## 1. Notícia (fase atual)
+
+Representa uma notícia de futebol obtida de um feed RSS público.
+
+Responsabilidades:
+- Exibir as principais notícias de futebol no site.
+- Levar o leitor à matéria completa no site original.
+
+Informações:
+- Título.
+- Resumo.
+- Link da matéria.
+- Imagem.
+- Fonte (ge, ESPN, Gazeta Esportiva, Trivela, Metrópoles, Placar).
+- Data de publicação.
+
+Observação: as notícias não são salvas em banco; ficam em memória e são atualizadas a cada 2 minutos.
+
+## Próximas fases
+
+As classes abaixo serão implementadas quando o apoio aos times for desenvolvido.
+
+## 2. Usuário
 
 Representa uma pessoa cadastrada na plataforma.
 
@@ -20,7 +42,7 @@ Informações inicialmente previstas:
 - E-mail.
 - Senha.
 
-## 2. Time
+## 3. Time
 
 Representa um clube de futebol disponível na plataforma.
 
@@ -36,7 +58,7 @@ Informações inicialmente previstas:
 
 Observação: inicialmente, os times serão previamente cadastrados no sistema.
 
-## 3. Apoio
+## 4. Apoio
 
 Representa o vínculo entre um usuário e o time que ele escolheu apoiar.
 
@@ -51,13 +73,13 @@ Informações inicialmente previstas:
 - Time apoiado.
 - Data do apoio.
 
-## 4. Relacionamentos iniciais
+## 5. Relacionamentos iniciais
 
 - Um usuário pode possuir apenas um apoio ativo.
 - Um time pode possuir vários usuários apoiadores.
 - Cada apoio pertence a um único usuário e a um único time.
 
-## 5. Observações
+## 6. Observações
 
 Esta é uma modelagem inicial e conceitual.
 

@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app",
+      "runtimeExecutable": "C:/Program Files/Git/bin/bash.exe",
+      "runtimeArgs": ["mvnw", "spring-boot:run"],
+      "env": { "JAVA_HOME": "C:/jdk-21/jdk-21.0.6" },
+      "port": 8080
+    }
+  ]
+}

@@ -1,42 +1,47 @@
 # ⚽ Clube do Coração
 
-Uma plataforma para torcedores demonstrarem seu apoio aos seus clubes de futebol e acompanharem um ranking nacional de torcidas.
+Um portal para quem ama futebol acompanhar as principais notícias do esporte, reunidas em um só lugar e atualizadas automaticamente.
 
 ## Sobre o projeto
 
-O Clube do Coração é um projeto de desenvolvimento de software que tem como objetivo criar uma plataforma onde usuários possam escolher e apoiar seu time de futebol favorito.
+O Clube do Coração reúne as notícias mais recentes do futebol a partir de fontes públicas (ge, ESPN, Gazeta Esportiva, Trivela, Metrópoles e Placar) e as apresenta em um site simples e bonito. Cada notícia leva à matéria completa no site original.
 
-A aplicação contará com um ranking nacional que apresentará os clubes com maior número de apoiadores cadastrados.
+O projeto será desenvolvido de forma incremental. Mais para frente, os torcedores poderão apoiar seus clubes e acompanhar um ranking nacional de torcidas.
 
-O projeto será desenvolvido de forma incremental, começando com funcionalidades básicas e evoluindo conforme novas necessidades forem identificadas.
+## Como rodar
+
+Requer Java 21.
+
+```bash
+./mvnw spring-boot:run   # http://localhost:8080
+```
 
 ## Objetivos
 
 - Desenvolver uma aplicação utilizando Java no backend.
 - Aplicar conceitos de Programação Orientada a Objetos.
-- Trabalhar com banco de dados relacionais.
 - Desenvolver uma API REST utilizando Spring Boot.
-- Implementar regras de negócio e testes automatizados.
+- Implementar testes automatizados.
 - Disponibilizar a aplicação publicamente na internet.
 
-## Tecnologias previstas
+## Tecnologias
 
-- Java
+- Java 21
 - Spring Boot
-- PostgreSQL
-- Spring Data JPA
-- Spring Security
+- HTML, CSS e JavaScript
 - Git e GitHub
 
 ## Status do projeto
 
 🚧 Em desenvolvimento.
 
-## Funcionalidades planejadas
+## Funcionalidades
 
-- [ ] Cadastro de usuários.
-- [ ] Autenticação de usuários.
-- [ ] Consulta dos times disponíveis.
+- [x] Notícias de futebol atualizadas automaticamente (feeds RSS gratuitos).
+- [x] Filtro de notícias por fonte.
+
+### Próximas fases
+
+- [ ] Cadastro e autenticação de usuários.
 - [ ] Apoio a um time de futebol.
-- [ ] Troca de time apoiado.
 - [ ] Ranking nacional de torcidas.

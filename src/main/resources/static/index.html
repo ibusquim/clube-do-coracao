@@ -6,24 +6,25 @@
   <title>Clube do Coração</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #000;
-      --panel: #0d0d0d;
-      --panel-2: #171717;
-      --line: #262626;
-      --text: #f5f5f5;
-      --muted: #9b9b9b;
+      --panel: #000;
+      --panel-2: #1a1a1a;
+      --line: #2b2b2b;
+      --text: #fff;
+      --muted: #8c8c8c;
       --accent: #fff;
       --accent-2: #d6d6d6;
       --glow: 255,255,255;
-      --radius: 16px;
+      --radius: 6px;
+      --font: Archivo, system-ui, sans-serif;
       --header: 68px;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--text); background: var(--bg); min-height: 100vh; }
+    body { margin: 0; font-family: var(--font); color: var(--text); background: var(--bg); min-height: 100vh; }
     a { color: inherit; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -31,16 +32,14 @@
     /* ---------- Header ---------- */
     header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); background: rgba(0,0,0,.72); border-bottom: 1px solid var(--line); }
     header .wrap { display: flex; align-items: center; justify-content: space-between; height: var(--header); gap: 16px; }
-    .logo { white-space: nowrap; font-family: "Bebas Neue", sans-serif; font-size: 30px; letter-spacing: 1px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
-    .logo { color: var(--muted); }
-    .logo .name { color: #fff; }
+    .logo { white-space: nowrap; font-stretch: 125%; font-weight: 800; font-size: 21px; letter-spacing: -.01em; text-decoration: none; display: flex; align-items: center; gap: 10px; }
     .emoji { filter: grayscale(1); }
     nav { display: flex; gap: 6px; }
     nav a { text-decoration: none; padding: 9px 16px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 14px; transition: .2s; }
     nav a:hover { color: var(--text); background: var(--panel-2); }
     nav a[aria-current="page"] { color: #000; background: var(--accent); }
 
-    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border: 0; border-radius: 999px; background: var(--accent); color: #000; font: 700 15px Inter, sans-serif; text-decoration: none; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border: 0; border-radius: 999px; background: var(--accent); color: #000; font: 700 15px var(--font); text-decoration: none; cursor: pointer; transition: transform .2s, box-shadow .2s; }
     .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(var(--glow),.35); }
     .btn:disabled { opacity: .6; cursor: default; transform: none; box-shadow: none; }
 
@@ -54,8 +53,7 @@
       opacity: calc(.4 + .6 * var(--p)); }
     .headline { position: absolute; top: 9%; left: 0; right: 0; text-align: center; padding: 0 20px; z-index: 2;
       opacity: calc(1 - var(--p) * 2.6); transform: translateY(calc(var(--p) * -140px)); }
-    .headline h1 { font-family: "Bebas Neue", sans-serif; font-size: clamp(54px, 9vw, 120px); line-height: .88; margin: 0 0 14px; letter-spacing: 1px; }
-    .headline h1 em { font-style: normal; color: transparent; -webkit-text-stroke: 2px #fff; }
+    .headline h1 { font-stretch: 125%; font-weight: 900; font-size: clamp(40px, 7vw, 92px); line-height: .95; margin: 0 0 18px; letter-spacing: -.03em; }
     .headline p { color: var(--muted); font-size: 18px; margin: 0 auto; max-width: 560px; line-height: 1.6; }
 
     .pitch-wrap { perspective: 1100px; width: min(860px, 88vw); margin-top: 18vh; }
@@ -71,15 +69,15 @@
     .ball { position: absolute; top: 50%; font-size: clamp(28px, 4vw, 46px); z-index: 1; filter: grayscale(1) drop-shadow(0 8px 6px rgba(0,0,0,.6));
       left: calc(48% + 49% * var(--p)); transform: translate(-50%, -50%) rotate(calc(var(--p) * 900deg)); }
     .gol { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 3;
-      font-family: "Bebas Neue", sans-serif; font-size: clamp(80px, 16vw, 220px); color: var(--accent); letter-spacing: 4px;
+      font-stretch: 125%; font-weight: 900; font-size: clamp(72px, 14vw, 200px); color: var(--accent); letter-spacing: -.04em;
       text-shadow: 0 0 40px rgba(var(--glow),.6); opacity: calc((var(--p) - .86) * 8); transform: scale(calc(.6 + .4 * var(--p))); }
-    .hint { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; opacity: calc(1 - var(--p) * 5); }
+    .hint { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 14px; opacity: calc(1 - var(--p) * 5); }
     .hint::after { content: "↓"; display: block; text-align: center; margin-top: 6px; animation: bob 1.6s ease-in-out infinite; }
     @keyframes bob { 50% { transform: translateY(6px); } }
 
     /* ---------- Section titles ---------- */
-    h2.section { font-family: "Bebas Neue", sans-serif; font-size: 40px; letter-spacing: 1px; margin: 56px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .live { font-family: Inter, sans-serif; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0; font-weight: 500; }
+    h2.section { font-stretch: 125%; font-weight: 800; font-size: 34px; letter-spacing: -.02em; margin: 56px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .live { font-stretch: 100%; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0; font-weight: 500; }
     .live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0 rgba(255,255,255,.7); animation: pulse 1.6s infinite; }
     @keyframes pulse { to { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
 
@@ -110,7 +108,7 @@
     .page-head { padding-top: 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; padding-bottom: 60px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; text-decoration: none; display: flex; flex-direction: column; transition: transform .2s, border-color .2s, box-shadow .2s; }
-    .card:hover, .card:focus-visible { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 14px 40px rgba(var(--glow),.12); outline: none; }
+    .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; }
     .card .img { aspect-ratio: 16/9; background: linear-gradient(135deg, var(--panel-2), #1c1c1c); display: grid; place-items: center; overflow: hidden; position: relative; }
     /* Cover fallback when there is no photo or the site blocks it: source logo + call-to-action. */
     .fallback { display: flex; flex-direction: column; align-items: center; gap: 14px; }
@@ -123,43 +121,52 @@
     .card:hover .img .photo { transform: scale(1.05); }
     .card .body { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
     .meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
-    .tag { color: var(--accent-2); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; font-size: 12px; }
+    .tag { color: var(--text); font-weight: 600; font-size: 13px; }
     .card h3 { margin: 0; font-size: 17px; line-height: 1.35; }
     .card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
     .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
-    .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 8px 16px; border-radius: 999px; cursor: pointer; font: 600 13px Inter, sans-serif; transition: .2s; }
+    .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 8px 16px; border-radius: 999px; cursor: pointer; font: 600 13px var(--font); transition: .2s; }
     .chip:hover { color: var(--text); border-color: #3a3a3a; }
     .chip[aria-pressed="true"] { background: var(--accent); color: #000; border-color: var(--accent); }
 
-    /* ---------- Matches ---------- */
-    .match { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
-    a.match:hover, a.match:focus-visible { border-color: var(--accent); outline: none; }
-    .match .when { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: capitalize; }
-    .match .when.on { color: var(--accent); display: inline-flex; align-items: center; gap: 8px; text-transform: none; }
-    .match .when.on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s infinite; }
-    .side { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; font-weight: 600; }
-    .side img { width: 24px; height: 24px; object-fit: contain; }
-    .side .score { font-family: "Bebas Neue", sans-serif; font-size: 26px; line-height: 1; min-width: 18px; text-align: right; }
-    .match .venue { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
-    /* Home ticker: cards glide right-to-left forever; edges fade out, no scrollbar. Pauses on hover/focus. */
-    .ticker { overflow: hidden; padding: 6px 0 14px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
-    .ticker > .empty { padding-left: 20px; padding-right: 20px; max-width: 1180px; margin: 0 auto; }
-    .ticker-track { display: flex; gap: 14px; width: max-content; animation: glide var(--ticker-s, 40s) linear infinite, rise .8s ease-out both; }
+    /* ---------- Matches ----------
+       The scoreboard numerals are the page's one loud element: Archivo at full width and weight. */
+    .crest { width: 22px; height: 22px; object-fit: contain; flex: none; }
+    .score { font-stretch: 125%; font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+    .board:not(.on) .score, .fixture:not(.on) .score { color: var(--muted); font-weight: 400; font-stretch: 100%; font-size: 18px; }
+    .when { color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .on .when { color: var(--text); font-weight: 700; }
+    .on .when::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--text); vertical-align: 1px; animation: pulse 1.6s infinite; }
+
+    /* Home: a stadium LED ribbon. One continuous band, edge to edge, games divided by rules. Pauses on hover/focus. */
+    .ticker { overflow: hidden; border-block: 2px solid var(--text); -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+    .ticker > .empty { padding: 22px 20px; max-width: 1180px; margin: 0 auto; }
+    .ticker-track { display: flex; width: max-content; animation: glide var(--ticker-s, 40s) linear infinite; }
     .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
-    .ticker .match { flex: 0 0 250px; transition: transform .35s ease, border-color .35s ease, box-shadow .35s ease; }
-    .ticker .match:hover, .ticker .match:focus-visible { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 40px rgba(var(--glow),.14); }
-    .ticker .match:has(.when.on) { border-color: rgba(255,255,255,.45); box-shadow: 0 0 24px rgba(var(--glow),.12); }
-    @keyframes glide { to { transform: translateX(calc(-50% - 7px)); } }
-    @keyframes rise { from { opacity: 0; translate: 0 16px; } }
-    .scores-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 12px; }
-    .scores-head h2 { font-family: "Bebas Neue", sans-serif; font-size: 28px; letter-spacing: 1px; margin: 0; }
-    .scores-head a { font-size: 14px; font-weight: 600; color: var(--muted); }
-    .search { display: flex; align-items: center; gap: 10px; max-width: 420px; margin-bottom: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; }
-    .search:focus-within { border-color: var(--accent); }
-    .search input { flex: 1; background: none; border: 0; color: var(--text); font: 500 15px Inter, sans-serif; padding: 12px 0; outline: none; }
-    .match .meta { align-items: center; }
-    .grid.matches { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    .board { display: flex; align-items: center; gap: 12px; padding: 20px 32px; border-right: 1px solid var(--line); text-decoration: none; white-space: nowrap; }
+    .board .team { font-weight: 600; font-size: 16px; }
+    .board .score { font-size: 24px; min-width: 3ch; }
+    .board:hover .team, .board:focus-visible .team { text-decoration: underline; text-underline-offset: 4px; }
+    @keyframes glide { to { transform: translateX(-50%); } }
+    .scores-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 14px; }
+    .scores-head h2 { font-stretch: 125%; font-weight: 800; font-size: 22px; letter-spacing: -.01em; margin: 0; }
+    .scores-head a { font-size: 14px; font-weight: 500; color: var(--muted); }
+
+    /* Games page: a matchday programme, grouped by day. */
+    .search { display: flex; align-items: center; gap: 10px; max-width: 420px; margin-bottom: 8px; border-bottom: 2px solid var(--line); }
+    .search:focus-within { border-color: var(--text); }
+    .search input { flex: 1; background: none; border: 0; color: var(--text); font: 500 17px var(--font); padding: 12px 0; outline: none; }
+    .fixtures { padding-bottom: 48px; }
+    .day { font-size: 15px; font-weight: 600; color: var(--muted); margin: 36px 0 0; padding-bottom: 10px; border-bottom: 2px solid var(--text); }
+    .day::first-letter { text-transform: uppercase; }
+    .fixture { display: grid; grid-template-columns: 72px 1fr 110px 1fr minmax(0, 240px); align-items: center; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    .club { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 17px; min-width: 0; }
+    .club span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .club.home { justify-content: flex-end; text-align: right; }
+    .fixture .score { font-size: 32px; line-height: 1; }
+    .where { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+    .where :first-child { color: var(--text); }
 
     .empty { color: var(--muted); padding: 40px 0; }
     .more { display: flex; justify-content: center; margin: -30px 0 60px; }
@@ -167,8 +174,17 @@
     [hidden] { display: none !important; }
 
     @media (max-width: 720px) {
-      .logo { font-size: 22px; gap: 6px; }
-      nav a { padding: 8px 12px; }
+      .logo { font-size: 15px; gap: 6px; font-stretch: 100%; }
+      .logo .emoji { display: none; }
+      header .wrap { padding: 0 14px; }
+      nav a { padding: 8px 9px; font-size: 13px; }
+      nav { gap: 2px; }
+      .fixture { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); gap: 6px 10px; }
+      h2.section { font-size: 28px; }
+      .fixture .when, .where { grid-column: 1 / -1; }
+      .where { flex-direction: row; gap: 8px; }
+      .club { font-size: 15px; gap: 8px; }
+      .fixture .score { font-size: 24px; }
       .slide { aspect-ratio: 4/5; }
       .slide .info { padding: 20px 20px 64px; }
       .controls { left: 20px; right: auto; }
@@ -178,7 +194,7 @@
       .scene { height: auto; }
       .stage { position: relative; top: 0; min-height: calc(100vh - var(--header)); }
       .track, .slide .photo, .card, .card .img .photo { transition: none; }
-      .hint::after { animation: none; }
+      .hint::after, .on .when::before, .live::before { animation: none; }
       .ticker { -webkit-mask-image: none; mask-image: none; }
       .ticker-track { animation: none; padding: 0 20px; }
     }
@@ -187,7 +203,7 @@
 <body>
 <header>
   <div class="wrap">
-    <a class="logo" href="#inicio"><span class="emoji">⚽</span> Clube do <span class="name">Coração</span></a>
+    <a class="logo" href="#inicio"><span class="emoji">⚽</span> Clube do Coração</a>
     <nav>
       <a href="#inicio">Início</a>
       <a href="#jogos">Jogos</a>
@@ -199,14 +215,14 @@
 <main>
   <section id="inicio">
     <div class="wrap">
-      <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos →</a></div>
+      <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos</a></div>
     </div>
     <div class="ticker" id="strip" role="region" aria-label="Jogos passando na tela"></div>
     <div class="scene" id="scene">
       <div class="stage">
         <div class="lights"></div>
         <div class="headline">
-          <h1>Futebol é <em>paixão</em>.<br>Aqui é sua casa.</h1>
+          <h1>Futebol é paixão.<br>Aqui é sua casa.</h1>
           <p>Placares ao vivo do Brasileirão e da Premier League e as principais notícias do futebol, atualizados o tempo todo.</p>
         </div>
         <div class="pitch-wrap" aria-hidden="true">
@@ -229,7 +245,7 @@
           <button class="ctrl" id="next" aria-label="Próxima notícia">›</button>
         </div>
       </div>
-      <div class="home-cta"><a class="btn" href="#noticias">Ver todas as notícias →</a></div>
+      <div class="home-cta"><a class="btn" href="#noticias">Ver todas as notícias</a></div>
     </div>
   </section>
 
@@ -237,7 +253,7 @@
     <h2 class="section"><span data-scores-title>Jogos</span> <span class="live" data-scores-updated>ao vivo</span></h2>
     <div class="filters" id="leagues" role="group" aria-label="Campeonato"></div>
     <label class="search"><span aria-hidden="true">🔍</span><input id="team" type="search" placeholder="Buscar time" aria-label="Buscar time" autocomplete="off"></label>
-    <div class="grid matches" id="games" aria-live="polite"></div>
+    <div class="fixtures" id="games" aria-live="polite"></div>
     <div class="more" id="games-more"></div>
   </section>
 
@@ -296,7 +312,7 @@
       logo.src = `/logos/${LOGOS[n.source]}.png`; logo.alt = `Logo ${n.source}`;
       box.append(logo);
     }
-    if (withCta) box.append(el('span', 'cta', `Ler a matéria no ${n.source} →`));
+    if (withCta) box.append(el('span', 'cta', `Ler a matéria no ${n.source}`));
     return box;
   }
 
@@ -480,7 +496,7 @@
       if (source === 'Todas') renderCarousel(data.items);
       if (sources.join() !== data.sources.join()) { sources = data.sources; renderFilters(); }
       renderList();
-      document.querySelectorAll('[data-updated]').forEach(e => e.textContent = `ao vivo · atualizado ${ago(data.updatedAt) || 'agora'}`);
+      document.querySelectorAll('[data-updated]').forEach(e => e.textContent = `Atualizado ${ago(data.updatedAt) || 'agora'}`);
     } catch (e) {
       console.error('Falha ao carregar notícias', e);
     }
@@ -497,25 +513,39 @@
     return new Date(m.date).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
-  function side(s, live) {
-    const row = el('div', 'side');
-    const logo = el('img');
-    if (s.logo) { logo.src = s.logo; logo.onerror = () => logo.style.visibility = 'hidden'; }
-    logo.alt = '';
-    row.append(logo, el('span', '', s.name), el('span', 'score', live ? s.score : ''));
-    return row;
+  const day = d => new Date(d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const clock = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  function crest(s) {
+    const i = el('img', 'crest');
+    if (s.logo) { i.src = s.logo; i.onerror = () => i.style.visibility = 'hidden'; }
+    i.alt = '';
+    return i;
   }
 
-  // API text is external: textContent only. Home cards link to the full page.
-  function matchCard(m, asLink) {
-    const live = m.state === 'in';
-    const c = el(asLink ? 'a' : 'div', 'match');
-    if (asLink) { c.href = '#jogos'; c.onclick = () => pickLeague(m.league); }
-    const meta = el('div', 'meta');
-    meta.append(el('span', 'tag', m.league), el('span', live ? 'when on' : 'when', when(m)));
-    c.append(meta, side(m.home, live), side(m.away, live));
-    if (m.venue) c.append(el('span', 'venue', '🏟 ' + [m.venue, m.city].filter(Boolean).join(' · ')));
-    return c;
+  // Live shows the score; a scheduled game shows "×" (no score yet).
+  const score = m => el('span', 'score', m.state === 'in' ? `${m.home.score}–${m.away.score}` : 'x');
+
+  // API text is external: textContent only.
+  // Home ribbon: one line per game; opens the games page filtered by its league.
+  function boardItem(m) {
+    const a = el('a', m.state === 'in' ? 'board on' : 'board');
+    a.href = '#jogos'; a.onclick = () => pickLeague(m.league);
+    a.append(el('span', 'when', when(m)), el('span', 'team', m.home.name), crest(m.home), score(m), crest(m.away), el('span', 'team', m.away.name));
+    return a;
+  }
+
+  // Games page row: time | home score away | league and stadium.
+  function fixtureRow(m) {
+    const r = el('div', m.state === 'in' ? 'fixture on' : 'fixture');
+    const home = el('span', 'club home');
+    home.append(el('span', '', m.home.name), crest(m.home));
+    const away = el('span', 'club');
+    away.append(crest(m.away), el('span', '', m.away.name));
+    const where = el('span', 'where');
+    where.append(el('span', '', m.league), el('span', '', [m.venue, m.city].filter(Boolean).join(', ')));
+    r.append(el('span', 'when', m.state === 'in' ? when(m) : clock(m.date)), home, score(m), away, where);
+    return r;
   }
 
   let leagues = [];
@@ -552,7 +582,7 @@
     const t = strip.querySelector('.ticker-track');
     if (!reducedMotion || !t || t.children.length < 2 || document.hidden || strip.matches(':hover, :focus-within')) return;
     t.animate([{ opacity: 1 }, { opacity: 0 }], 300).onfinish = () => {
-      const shown = Math.max(1, Math.floor(strip.clientWidth / 264)); // card 250px + gap 14px
+      const shown = [...t.children].filter(c => c.offsetLeft + c.offsetWidth <= strip.clientWidth).length || 1;
       for (let i = 0; i < shown; i++) t.append(t.firstElementChild);
       t.animate([{ opacity: 0 }, { opacity: 1 }], 300);
     };
@@ -566,20 +596,27 @@
     if (!items.length) { strip.replaceChildren(el('p', 'empty', 'Nenhum jogo ao vivo ou agendado no momento.')); return; }
     const track = el('div', 'ticker-track');
     if (reducedMotion) {
-      track.append(...items.map(m => matchCard(m, true)));
+      track.append(...items.map(boardItem));
     } else {
       const base = [];
       while (base.length < 8) base.push(...items);
-      const copy = base.map(m => matchCard(m, true));
+      const copy = base.map(boardItem);
       copy.forEach(c => { c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; });
-      track.append(...base.map(m => matchCard(m, true)), ...copy);
+      track.append(...base.map(boardItem), ...copy);
       track.style.setProperty('--ticker-s', base.length * 5 + 's');
     }
     strip.replaceChildren(track);
   }
 
   function renderGames(q) {
-    games.replaceChildren(...matchItems.map(m => matchCard(m, false)));
+    const rows = [];
+    let last = '';
+    for (const m of matchItems) {
+      const d = m.state === 'in' ? 'Ao vivo agora' : day(m.date);
+      if (d !== last) { rows.push(el('h3', 'day', d)); last = d; }
+      rows.push(fixtureRow(m));
+    }
+    games.replaceChildren(...rows);
     if (!matchItems.length) games.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum jogo ao vivo ou agendado no momento.`));
     const more = document.getElementById('games-more');
     more.replaceChildren();
@@ -615,12 +652,12 @@
         renderTicker(data.items);
       }
       document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
-      document.querySelector('[data-scores-updated]').textContent = `ao vivo · atualizado ${ago(data.updatedAt) || 'agora'}`;
+      document.querySelector('[data-scores-updated]').textContent = `Atualizado ${ago(data.updatedAt) || 'agora'}`;
       if (leagues.join() !== data.leagues.join()) { leagues = data.leagues; renderLeagues(); }
     } catch (e) {
       console.error('Falha ao carregar jogos', e);
       const target = onPage ? games : strip;
-      if (!target.querySelector('.match')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
+      if (!target.querySelector('.board, .fixture')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
     }
   }
 

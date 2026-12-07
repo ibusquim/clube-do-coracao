@@ -1,0 +1,63 @@
+package br.com.clubedocoracao.matches;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MatchServiceTest {
+
+    @Test
+    void parsesEspnScoreboard() {
+        var json = """
+                {"events":[
+                  {"id":"1","date":"2026-12-03T00:30Z",
+                   "status":{"displayClock":"67'","type":{"state":"in","shortDetail":"67'"}},
+                   "competitions":[{"venue":{"fullName":"Arena da Baixada","address":{"city":"Curitiba"}},
+                     "competitors":[
+                       {"homeAway":"away","score":"1","team":{"shortDisplayName":"São Paulo","logo":"https://a.espncdn.com/sp.png"}},
+                       {"homeAway":"home","score":"2","team":{"shortDisplayName":"Athletico-PR","logo":"javascript:alert(1)"}}]}]},
+                  {"id":"2","date":"bad","status":{},"competitions":[{"competitors":[]}]}
+                ]}
+                """;
+        var list = MatchService.parse("Brasileirão", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(1, list.size());
+        var m = list.getFirst();
+        assertEquals(Instant.parse("2026-12-03T00:30:00Z"), m.date());
+        assertEquals("in", m.state());
+        assertEquals("Brasileirão", m.league());
+        assertEquals("67'", m.clock());
+        assertEquals("Athletico-PR", m.home().name());
+        assertNull(m.home().logo());
+        assertEquals("2", m.home().score());
+        assertEquals("São Paulo", m.away().name());
+        assertEquals("https://a.espncdn.com/sp.png", m.away().logo());
+        assertEquals("Arena da Baixada", m.venue());
+        assertEquals("Curitiba", m.city());
+    }
+
+    @Test
+    void busyOnlyWhenLiveOrNearKickoff() {
+        Instant now = Instant.parse("2026-12-07T12:00:00Z");
+        assertTrue(MatchService.busy(List.of(game("in", now.minus(Duration.ofHours(1)))), now));
+        assertTrue(MatchService.busy(List.of(game("pre", now.plus(Duration.ofMinutes(10)))), now));
+        assertFalse(MatchService.busy(List.of(game("pre", now.plus(Duration.ofHours(2)))), now));
+        assertFalse(MatchService.busy(List.of(game("pre", now.minus(Duration.ofHours(5)))), now)); // postponed
+        assertFalse(MatchService.busy(List.of(game("post", now)), now));
+    }
+
+    static Match game(String state, Instant date) {
+        return game(state, date, "Grêmio", "Flamengo");
+    }
+
+    static Match game(String state, Instant date, String home, String away) {
+        return new Match(home + away, home.equals("Arsenal") ? "Premier League" : "Brasileirão", date, state, "", "", new Match.Side(home, null, "0"),
+                new Match.Side(away, null, "0"), "", "");
+    }
+}

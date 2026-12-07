@@ -132,6 +132,35 @@
     .chip:hover { color: var(--text); border-color: #3a3a3a; }
     .chip[aria-pressed="true"] { background: var(--accent); color: #000; border-color: var(--accent); }
 
+    /* ---------- Matches ---------- */
+    .match { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
+    a.match:hover, a.match:focus-visible { border-color: var(--accent); outline: none; }
+    .match .when { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: capitalize; }
+    .match .when.on { color: var(--accent); display: inline-flex; align-items: center; gap: 8px; text-transform: none; }
+    .match .when.on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s infinite; }
+    .side { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; font-weight: 600; }
+    .side img { width: 24px; height: 24px; object-fit: contain; }
+    .side .score { font-family: "Bebas Neue", sans-serif; font-size: 26px; line-height: 1; min-width: 18px; text-align: right; }
+    .match .venue { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+    /* Home ticker: cards glide right-to-left forever; edges fade out, no scrollbar. Pauses on hover/focus. */
+    .ticker { overflow: hidden; padding: 6px 0 14px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+    .ticker > .empty { padding-left: 20px; padding-right: 20px; max-width: 1180px; margin: 0 auto; }
+    .ticker-track { display: flex; gap: 14px; width: max-content; animation: glide var(--ticker-s, 40s) linear infinite, rise .8s ease-out both; }
+    .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+    .ticker .match { flex: 0 0 250px; transition: transform .35s ease, border-color .35s ease, box-shadow .35s ease; }
+    .ticker .match:hover, .ticker .match:focus-visible { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 40px rgba(var(--glow),.14); }
+    .ticker .match:has(.when.on) { border-color: rgba(255,255,255,.45); box-shadow: 0 0 24px rgba(var(--glow),.12); }
+    @keyframes glide { to { transform: translateX(calc(-50% - 7px)); } }
+    @keyframes rise { from { opacity: 0; translate: 0 16px; } }
+    .scores-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 12px; }
+    .scores-head h2 { font-family: "Bebas Neue", sans-serif; font-size: 28px; letter-spacing: 1px; margin: 0; }
+    .scores-head a { font-size: 14px; font-weight: 600; color: var(--muted); }
+    .search { display: flex; align-items: center; gap: 10px; max-width: 420px; margin-bottom: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; }
+    .search:focus-within { border-color: var(--accent); }
+    .search input { flex: 1; background: none; border: 0; color: var(--text); font: 500 15px Inter, sans-serif; padding: 12px 0; outline: none; }
+    .match .meta { align-items: center; }
+    .grid.matches { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
     .empty { color: var(--muted); padding: 40px 0; }
     .more { display: flex; justify-content: center; margin: -30px 0 60px; }
     footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 24px 0 40px; }
@@ -150,6 +179,8 @@
       .stage { position: relative; top: 0; min-height: calc(100vh - var(--header)); }
       .track, .slide .photo, .card, .card .img .photo { transition: none; }
       .hint::after { animation: none; }
+      .ticker { -webkit-mask-image: none; mask-image: none; }
+      .ticker-track { animation: none; padding: 0 20px; }
     }
   </style>
 </head>
@@ -159,6 +190,7 @@
     <a class="logo" href="#inicio"><span class="emoji">⚽</span> Clube do <span class="name">Coração</span></a>
     <nav>
       <a href="#inicio">Início</a>
+      <a href="#jogos">Jogos</a>
       <a href="#noticias">Notícias</a>
     </nav>
   </div>
@@ -166,12 +198,16 @@
 
 <main>
   <section id="inicio">
+    <div class="wrap">
+      <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos →</a></div>
+    </div>
+    <div class="ticker" id="strip" role="region" aria-label="Jogos passando na tela"></div>
     <div class="scene" id="scene">
       <div class="stage">
         <div class="lights"></div>
         <div class="headline">
           <h1>Futebol é <em>paixão</em>.<br>Aqui é sua casa.</h1>
-          <p>As principais notícias do futebol em um só lugar, atualizadas o tempo todo.</p>
+          <p>Placares ao vivo do Brasileirão e da Premier League e as principais notícias do futebol, atualizados o tempo todo.</p>
         </div>
         <div class="pitch-wrap" aria-hidden="true">
           <div class="pitch"><div class="area l"></div><div class="area r"></div><div class="goal"></div><div class="ball">⚽</div></div>
@@ -197,6 +233,14 @@
     </div>
   </section>
 
+  <section id="jogos" class="wrap page-head" hidden>
+    <h2 class="section"><span data-scores-title>Jogos</span> <span class="live" data-scores-updated>ao vivo</span></h2>
+    <div class="filters" id="leagues" role="group" aria-label="Campeonato"></div>
+    <label class="search"><span aria-hidden="true">🔍</span><input id="team" type="search" placeholder="Buscar time" aria-label="Buscar time" autocomplete="off"></label>
+    <div class="grid matches" id="games" aria-live="polite"></div>
+    <div class="more" id="games-more"></div>
+  </section>
+
   <section id="noticias" class="wrap page-head" hidden>
     <h2 class="section">Últimas notícias <span class="live" data-updated>ao vivo</span></h2>
     <div class="filters" id="filters"></div>
@@ -206,7 +250,7 @@
 </main>
 
 <footer>
-  <div class="wrap">Notícias de ge, ESPN, Gazeta Esportiva, Trivela, Metrópoles e Placar via RSS público. Cada notícia leva ao site original.</div>
+  <div class="wrap">Notícias de ge, ESPN, Gazeta Esportiva, Trivela, Metrópoles e Placar via RSS público. Cada notícia leva ao site original. Placares: ESPN.</div>
 </footer>
 
 <script>
@@ -442,8 +486,151 @@
     }
   }
 
+  /* ---------- Matches ---------- */
+  const MATCH_REFRESH_MS = 30_000; // same as the server tick while a game is live
+  const strip = document.getElementById('strip');
+  const games = document.getElementById('games');
+  const team = document.getElementById('team');
+
+  function when(m) {
+    if (m.state === 'in') return m.detail === 'HT' ? 'Intervalo' : m.clock;
+    return new Date(m.date).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function side(s, live) {
+    const row = el('div', 'side');
+    const logo = el('img');
+    if (s.logo) { logo.src = s.logo; logo.onerror = () => logo.style.visibility = 'hidden'; }
+    logo.alt = '';
+    row.append(logo, el('span', '', s.name), el('span', 'score', live ? s.score : ''));
+    return row;
+  }
+
+  // API text is external: textContent only. Home cards link to the full page.
+  function matchCard(m, asLink) {
+    const live = m.state === 'in';
+    const c = el(asLink ? 'a' : 'div', 'match');
+    if (asLink) { c.href = '#jogos'; c.onclick = () => pickLeague(m.league); }
+    const meta = el('div', 'meta');
+    meta.append(el('span', 'tag', m.league), el('span', live ? 'when on' : 'when', when(m)));
+    c.append(meta, side(m.home, live), side(m.away, live));
+    if (m.venue) c.append(el('span', 'venue', '🏟 ' + [m.venue, m.city].filter(Boolean).join(' · ')));
+    return c;
+  }
+
+  let leagues = [];
+  let league = 'Todos';
+  let matchItems = [];
+  let matchTotal = 0;
+  let tickerKey = '';
+
+  // Home cards open the games page already filtered by their league.
+  function pickLeague(l) {
+    league = l;
+    matchItems = [];
+    renderLeagues();
+    if (location.hash === '#jogos') loadMatches(); else location.hash = '#jogos';
+  }
+
+  function renderLeagues() {
+    document.getElementById('leagues').replaceChildren(...['Todos', ...leagues].map(l => {
+      const b = el('button', 'chip', l);
+      b.setAttribute('aria-pressed', l === league);
+      b.onclick = () => pickLeague(l);
+      return b;
+    }));
+  }
+
+  async function matchApi(params) {
+    const res = await fetch('/api/jogos?' + new URLSearchParams(params));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  // Less motion asked: no sliding; every 6 s the row fades and swaps to the next games.
+  setInterval(() => {
+    const t = strip.querySelector('.ticker-track');
+    if (!reducedMotion || !t || t.children.length < 2 || document.hidden || strip.matches(':hover, :focus-within')) return;
+    t.animate([{ opacity: 1 }, { opacity: 0 }], 300).onfinish = () => {
+      const shown = Math.max(1, Math.floor(strip.clientWidth / 264)); // card 250px + gap 14px
+      for (let i = 0; i < shown; i++) t.append(t.firstElementChild);
+      t.animate([{ opacity: 0 }, { opacity: 1 }], 300);
+    };
+  }, 6000);
+
+  // Home ticker: the list is repeated so the loop never shows a gap, then doubled for a seamless -50% slide.
+  function renderTicker(items) {
+    const key = JSON.stringify(items);
+    if (key === tickerKey) return; // unchanged: keep the animation running smoothly
+    tickerKey = key;
+    if (!items.length) { strip.replaceChildren(el('p', 'empty', 'Nenhum jogo ao vivo ou agendado no momento.')); return; }
+    const track = el('div', 'ticker-track');
+    if (reducedMotion) {
+      track.append(...items.map(m => matchCard(m, true)));
+    } else {
+      const base = [];
+      while (base.length < 8) base.push(...items);
+      const copy = base.map(m => matchCard(m, true));
+      copy.forEach(c => { c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; });
+      track.append(...base.map(m => matchCard(m, true)), ...copy);
+      track.style.setProperty('--ticker-s', base.length * 5 + 's');
+    }
+    strip.replaceChildren(track);
+  }
+
+  function renderGames(q) {
+    games.replaceChildren(...matchItems.map(m => matchCard(m, false)));
+    if (!matchItems.length) games.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum jogo ao vivo ou agendado no momento.`));
+    const more = document.getElementById('games-more');
+    more.replaceChildren();
+    if (matchItems.length && matchItems.length < matchTotal) {
+      const b = el('button', 'btn', 'Carregar mais');
+      b.onclick = async () => {
+        b.disabled = true; b.textContent = 'Carregando…';
+        try {
+          const data = await matchApi({ ...Object.fromEntries(q), offset: matchItems.length });
+          const seen = new Set(matchItems.map(m => m.id));
+          matchItems = [...matchItems, ...data.items.filter(m => !seen.has(m.id))]; matchTotal = data.total;
+        } catch (e) { console.error('Falha ao carregar mais jogos', e); }
+        renderGames(q);
+      };
+      more.append(b);
+    }
+  }
+
+  let teamTimer;
+  // Only the first page is re-fetched; it replaces its games (fresh scores) and keeps the ones loaded below.
+  async function loadMatches() {
+    const onPage = location.hash === '#jogos';
+    const q = new URLSearchParams({ limit: onPage ? PAGE_SIZE : 30 });
+    if (onPage && league !== 'Todos') q.set('league', league);
+    if (onPage && team.value.trim()) q.set('q', team.value.trim());
+    try {
+      const data = await matchApi(q);
+      if (onPage) {
+        const fresh = new Set(data.items.map(m => m.id));
+        matchItems = [...data.items, ...matchItems.filter(m => !fresh.has(m.id))]; matchTotal = data.total;
+        renderGames(q);
+      } else {
+        renderTicker(data.items);
+      }
+      document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
+      document.querySelector('[data-scores-updated]').textContent = `ao vivo · atualizado ${ago(data.updatedAt) || 'agora'}`;
+      if (leagues.join() !== data.leagues.join()) { leagues = data.leagues; renderLeagues(); }
+    } catch (e) {
+      console.error('Falha ao carregar jogos', e);
+      const target = onPage ? games : strip;
+      if (!target.querySelector('.match')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
+    }
+  }
+
+  team.addEventListener('input', () => { clearTimeout(teamTimer); teamTimer = setTimeout(() => { matchItems = []; loadMatches(); }, 300); });
+  // Polls only while a page with scores is open and the tab is visible.
+  setInterval(() => { if (!document.hidden && location.hash !== '#noticias') loadMatches(); }, MATCH_REFRESH_MS);
+
   function route() {
-    const page = location.hash === '#noticias' ? 'noticias' : 'inicio';
+    const page = ['#noticias', '#jogos'].includes(location.hash) ? location.hash.slice(1) : 'inicio';
+    if (page !== 'noticias') loadMatches();
     document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== page);
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     window.scrollTo({ top: 0, behavior: 'instant' });

@@ -52,18 +52,21 @@ public class MatchController {
         return new MatchPage(matches.updatedAt(), live, items.size(), matches.leagues(), items.subList(from, to));
     }
 
-    /** form: team -> its last 5 results in this league, oldest first: "V" win, "E" draw, "D" loss. */
-    public record TablePage(String league, String season, List<String> leagues, List<Standing> rows,
-                            Map<String, List<String>> form) {
+    /** form: team -> its last 5 results in this league, oldest first: "V" win, "E" draw, "D" loss (current season only). */
+    public record TablePage(String league, int year, String season, List<LeagueTable.Season> seasons, List<String> leagues,
+                            List<LeagueTable.Group> groups, Map<String, List<String>> form) {
     }
 
     /** League table; the first league (Brasileirão) when none is given. */
     @GetMapping("/api/tabelas")
-    public TablePage table(@RequestParam(required = false) String league) {
+    public TablePage table(@RequestParam(required = false) String league, @RequestParam(required = false) Integer season) {
         List<String> leagues = matches.tableLeagues();
         String pick = league == null || league.isBlank() ? leagues.getFirst() : league;
-        LeagueTable t = matches.table(pick);
-        return new TablePage(pick, t.season(), leagues, t.rows(), form(pick));
+        LeagueTable current = matches.table(pick, null);
+        LeagueTable t = matches.table(pick, season);
+        // The season list always comes from the current table, so it stays the same while browsing old seasons.
+        return new TablePage(pick, t.year(), t.season(), current.seasons(), leagues, t.groups(),
+                t.year() == current.year() ? form(pick) : Map.of());
     }
 
     // Built from the finished games already in memory (last month onwards): no extra ESPN call.

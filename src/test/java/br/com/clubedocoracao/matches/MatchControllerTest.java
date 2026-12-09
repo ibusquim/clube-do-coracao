@@ -21,8 +21,9 @@ class MatchControllerTest {
         }
 
         @Override
-        public List<Standing> table(String league) {
-            return league.equals("Brasileirão") ? List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33)) : List.of();
+        public LeagueTable table(String league) {
+            return new LeagueTable("2026", league.equals("Brasileirão")
+                    ? List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33, "Libertadores")) : List.of());
         }
     });
 
@@ -85,6 +86,7 @@ class MatchControllerTest {
     void tableDefaultsToBrasileiraoAndSkipsTheCup() {
         var page = controller.table(null);
         assertEquals("Brasileirão", page.league());
+        assertEquals("2026", page.season());
         assertEquals("Flamengo", page.rows().getFirst().team());
         assertFalse(page.leagues().contains("Copa do Brasil"));
         assertEquals(0, controller.table("Premier League").rows().size());

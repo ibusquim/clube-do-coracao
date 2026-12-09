@@ -169,6 +169,14 @@
     .standings th abbr { text-decoration: none; }
     .standings td { text-align: center; padding: 12px 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
     .standings .rank { color: var(--muted); width: 2.5em; }
+    .standings .rank[style] { box-shadow: inset 4px 0 0 var(--zone); } /* qualification zone bar */
+    .table-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 8px 0 4px; }
+    .table-head h3 { font-stretch: 125%; font-weight: 800; font-size: 22px; margin: 0; }
+    .table-head span { color: var(--muted); font-size: 14px; font-weight: 500; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
+    .legend li { display: flex; align-items: center; gap: 8px; }
+    .legend li::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--zone); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .standings .team { text-align: left; width: 100%; }
     .standings .team > span { display: flex; align-items: center; gap: 12px; font-weight: 600; white-space: nowrap; }
     .standings .pts { font-stretch: 125%; font-weight: 800; font-size: 17px; }
@@ -263,6 +271,7 @@
   <section id="campeonatos" class="wrap page-head" hidden>
     <h2 class="section">Campeonatos</h2>
     <div class="filters" id="tables" role="group" aria-label="Campeonato"></div>
+    <div class="table-head"><h3 id="table-name"></h3><span id="table-season"></span></div>
     <div class="table-wrap">
       <table class="standings" id="standings">
         <thead><tr>
@@ -274,6 +283,7 @@
         </tr></thead>
         <tbody></tbody>
       </table>
+      <ul class="legend" id="legend" aria-label="Legenda"></ul>
     </div>
   </section>
 
@@ -650,6 +660,16 @@
   const standings = document.querySelector('#standings tbody');
   let tableLeague = ''; // '' = the server's default (Brasileirão)
 
+  // Same color for the same kind of spot in every league: top continental cup, its qualifiers, second cup, relegation.
+  const ZONE_COLORS = {
+    'Libertadores': '#22c55e', 'Champions League': '#22c55e', 'Oitavas de final': '#22c55e',
+    'Pré-Libertadores': '#86efac', 'Pré-Champions League': '#86efac', 'Playoffs (cabeça de chave)': '#86efac',
+    'Sul-Americana': '#3b82f6', 'Europa League': '#3b82f6', 'Playoffs': '#3b82f6',
+    'Pré-Conference League': '#93c5fd',
+    'Playoff de rebaixamento': '#f59e0b', 'Rebaixamento': '#ef4444', 'Eliminado': '#ef4444',
+  };
+  const zoneColor = z => ZONE_COLORS[z] || '#8c8c8c';
+
   function tableRow(t) {
     const r = el('tr');
     const name = el('span');
@@ -658,7 +678,13 @@
     const team = el('td', 'team');
     team.append(name);
     const sg = t.goalsFor - t.goalsAgainst;
-    r.append(td('rank', t.rank), team, td('pts', t.points), td('', t.played), td('opt', t.wins), td('opt', t.ties),
+    const rank = td('rank', t.rank);
+    if (t.zone) {
+      rank.style.setProperty('--zone', zoneColor(t.zone));
+      rank.title = t.zone;
+      rank.append(el('span', 'sr-only', ' ' + t.zone)); // the color alone is not enough for screen readers
+    }
+    r.append(rank, team, td('pts', t.points), td('', t.played), td('opt', t.wins), td('opt', t.ties),
       td('opt', t.losses), td('opt', t.goalsFor), td('opt', t.goalsAgainst), td('', sg > 0 ? '+' + sg : sg));
     return r;
   }
@@ -684,6 +710,14 @@
         return b;
       }));
       document.getElementById('standings').setAttribute('aria-label', 'Tabela: ' + tableLeague);
+      document.getElementById('table-name').textContent = tableLeague;
+      document.getElementById('table-season').textContent = data.season ? 'Temporada ' + data.season : '';
+      const zones = [...new Set(data.rows.map(t => t.zone).filter(Boolean))];
+      document.getElementById('legend').replaceChildren(...zones.map(z => {
+        const li = el('li', '', z);
+        li.style.setProperty('--zone', zoneColor(z));
+        return li;
+      }));
       if (data.rows.length) standings.replaceChildren(...data.rows.map(tableRow));
       else tableMessage('Tabela indisponível no momento. Tente de novo em alguns minutos.');
     } catch (e) {

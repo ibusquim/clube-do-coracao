@@ -15,7 +15,8 @@ class MatchServiceTest {
     @Test
     void parsesEspnStandingsSortedByRank() {
         var json = """
-                {"children":[{"standings":{"entries":[
+                {"season":{"year":2026},"seasons":[{"year":2025,"seasonYears":"2025-26"},{"year":2026,"seasonYears":"2026-27"}],
+                 "children":[{"standings":{"entries":[
                   {"team":{"shortDisplayName":"Palmeiras","logos":[{"href":"https://a.espncdn.com/pal.png"}]},
                    "stats":[{"name":"rank","value":2.0},{"name":"points","value":76.0},{"name":"gamesPlayed","value":38.0},
                             {"name":"pointsFor","value":60.0},{"name":"pointsAgainst","value":30.0}]},
@@ -23,13 +24,29 @@ class MatchServiceTest {
                    "stats":[{"name":"rank","value":1.0},{"name":"points","value":82.0},{"name":"wins","value":24.0}]}
                 ]}}]}
                 """;
-        var rows = MatchService.parseTable(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+        var table = MatchService.parseTable("Brasileirão", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+        var rows = table.rows();
+
+        assertEquals("2026/27", table.season());
 
         assertEquals(List.of("Flamengo", "Palmeiras"), rows.stream().map(Standing::team).toList());
         assertEquals(82, rows.getFirst().points());
         assertEquals(24, rows.getFirst().wins());
         assertNull(rows.getFirst().logo());
-        assertEquals(new Standing(2, "Palmeiras", "https://a.espncdn.com/pal.png", 76, 38, 0, 0, 0, 60, 30), rows.get(1));
+        assertEquals(new Standing(2, "Palmeiras", "https://a.espncdn.com/pal.png", 76, 38, 0, 0, 0, 60, 30, "Libertadores"), rows.get(1));
+    }
+
+    @Test
+    void zonesFollowTheBrasileiraoRuleOrTranslateEspnNotes() {
+        assertEquals("Libertadores", MatchService.zone("Brasileirão", 4, ""));
+        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 6, ""));
+        assertEquals("Sul-Americana", MatchService.zone("Brasileirão", 12, ""));
+        assertNull(MatchService.zone("Brasileirão", 13, ""));
+        assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 17, ""));
+        assertEquals("Rebaixamento", MatchService.zone("Premier League", 18, "Relegation"));
+        assertEquals("Oitavas de final", MatchService.zone("Champions League", 1, "Qualifies for round of 16"));
+        assertEquals("Something new", MatchService.zone("La Liga", 5, " Something new "));
+        assertNull(MatchService.zone("La Liga", 10, ""));
     }
 
     @Test

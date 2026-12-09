@@ -48,7 +48,7 @@ public class MatchController {
         return new MatchPage(matches.updatedAt(), live, items.size(), matches.leagues(), items.subList(from, to));
     }
 
-    public record TablePage(String league, List<String> leagues, List<Standing> rows) {
+    public record TablePage(String league, String season, List<String> leagues, List<Standing> rows) {
     }
 
     /** League table; the first league (Brasileirão) when none is given. */
@@ -56,7 +56,8 @@ public class MatchController {
     public TablePage table(@RequestParam(required = false) String league) {
         List<String> leagues = matches.tableLeagues();
         String pick = league == null || league.isBlank() ? leagues.getFirst() : league;
-        return new TablePage(pick, leagues, matches.table(pick));
+        LeagueTable t = matches.table(pick);
+        return new TablePage(pick, t.season(), leagues, t.rows());
     }
 
     // "gremio" finds "Grêmio".

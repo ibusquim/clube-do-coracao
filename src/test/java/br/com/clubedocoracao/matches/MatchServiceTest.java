@@ -58,14 +58,18 @@ class MatchServiceTest {
         assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2026, 7, "Santos", ""));
         assertEquals("Sul-Americana", MatchService.zone("Brasileirão", 2026, 13, "Coritiba", ""));
         assertNull(MatchService.zone("Brasileirão", 2026, 14, "Vitória", ""));
-        assertEquals("Libertadores (Copa do Brasil)", MatchService.zone("Brasileirão", 2026, 16, "Grêmio", ""));
+        assertEquals("Libertadores (campeão da Copa do Brasil)", MatchService.zone("Brasileirão", 2026, 16, "Grêmio", ""));
         assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 2026, 17, "Botafogo", ""));
         // A season still running: base rule.
         assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2027, 5, "X", ""));
         assertNull(MatchService.zone("Brasileirão", 2027, 13, "X", ""));
-        // Past seasons not checked yet: relegation only.
-        assertNull(MatchService.zone("Brasileirão", 2024, 1, "X", ""));
-        assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 2024, 20, "X", ""));
+        // Past seasons, by team: a title can put a team in outside the league spots.
+        assertEquals("Libertadores (campeão da Copa do Brasil)", MatchService.zone("Brasileirão", 2018, 8, "Cruzeiro", ""));
+        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2018, 5, "São Paulo", ""));
+        assertEquals("Sul-Americana", MatchService.zone("Brasileirão", 2021, 15, "Cuiabá", ""));
+        assertNull(MatchService.zone("Brasileirão", 2021, 16, "Juventude", ""));
+        assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 2024, 17, "Athletico-PR", ""));
+        assertNull(MatchService.zone("Brasileirão", 2010, 1, "X", "")); // older than the seasons offered
         assertEquals("Rebaixamento", MatchService.zone("Premier League", 2026, 18, "X", "Relegation"));
         assertEquals("Oitavas de final", MatchService.zone("Champions League", 2026, 1, "X", "Qualifies for round of 16"));
         assertEquals("Something new", MatchService.zone("La Liga", 2026, 5, "X", " Something new "));

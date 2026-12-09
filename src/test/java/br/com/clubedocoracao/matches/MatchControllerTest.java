@@ -21,9 +21,13 @@ class MatchControllerTest {
         }
 
         @Override
-        public LeagueTable table(String league) {
-            return new LeagueTable("2026", league.equals("Brasileirão")
-                    ? List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33, "Libertadores")) : List.of());
+        public LeagueTable table(String league, Integer year) {
+            var seasons = List.of(new LeagueTable.Season(2026, "2026"), new LeagueTable.Season(2025, "2025"));
+            if (!league.equals("Brasileirão")) return new LeagueTable(0, "", List.of(), List.of());
+            if (year != null && year == 2025)
+                return new LeagueTable(2025, "2025", List.of(new LeagueTable.Group(null, List.of())), seasons);
+            return new LeagueTable(2026, "2026", List.of(new LeagueTable.Group(null,
+                    List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33, "Libertadores")))), seasons);
         }
     });
 
@@ -84,12 +88,23 @@ class MatchControllerTest {
 
     @Test
     void tableDefaultsToBrasileiraoAndSkipsTheCup() {
-        var page = controller.table(null);
+        var page = controller.table(null, null);
         assertEquals("Brasileirão", page.league());
         assertEquals("2026", page.season());
-        assertEquals("Flamengo", page.rows().getFirst().team());
+        assertEquals("Flamengo", page.groups().getFirst().rows().getFirst().team());
         assertFalse(page.leagues().contains("Copa do Brasil"));
-        assertEquals(0, controller.table("Premier League").rows().size());
+        assertEquals(0, controller.table("Premier League", null).groups().size());
+    }
+
+    @Test
+    void pastSeasonKeepsTheSeasonListAndHasNoForm() {
+        fake.add(new Match("1", "Brasileirão", T, "post", "", "FT", new Match.Side("Flamengo", null, "1"),
+                new Match.Side("Vasco", null, "0"), "", ""));
+        assertFalse(controller.table(null, null).form().isEmpty());
+        var past = controller.table("Brasileirão", 2025);
+        assertEquals(2025, past.year());
+        assertEquals(2, past.seasons().size());
+        assertTrue(past.form().isEmpty());
     }
 
     @Test

@@ -37,6 +37,10 @@ public class MatchService {
     // Free public ESPN API, no key (unofficial: may change without notice). dates=YYYYMM returns the whole month.
     private static final String SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/soccer/%s/scoreboard?dates=%s";
     private static final String STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer/%s/standings";
+    private static final String PAST_STANDINGS = STANDINGS + "?season=%d";
+    // Seasons offered on the tables page: the current one and the 9 before it. ESPN has older ones too.
+    static final int SEASONS = 10;
+    private static final LeagueTable NO_TABLE_YET = new LeagueTable(0, "", List.of(), List.of());
     // Knockout cup: ESPN has no table for it.
     private static final String NO_TABLE = "Copa do Brasil";
     // ESPN's zone notes (English) -> label shown on the site. An unknown note is shown as ESPN sends it.
@@ -83,6 +87,9 @@ public class MatchService {
     private volatile YearMonth lastMonthRead;
     private volatile Instant updatedAt;
     private final Map<String, LeagueTable> tables = new ConcurrentHashMap<>();
+    // Past seasons never change: each one is read from ESPN the first time someone opens it, then kept.
+    // At most 7 leagues x 9 seasons (small tables), and only seasons listed by ESPN can be asked for.
+    private final Map<String, LeagueTable> pastTables = new ConcurrentHashMap<>();
 
     public List<Match> matches() {
         return Stream.concat(lastMonth.values().stream(), byLeague.values().stream()).flatMap(List::stream).toList();
@@ -100,8 +107,20 @@ public class MatchService {
         return LEAGUES.keySet().stream().filter(l -> !l.equals(NO_TABLE)).toList();
     }
 
-    public LeagueTable table(String league) {
-        return tables.getOrDefault(league, new LeagueTable("", List.of()));
+    /** year null: the current season. A year outside the offered seasons gives an empty table. */
+    public LeagueTable table(String league, Integer year) {
+        LeagueTable now = tables.getOrDefault(league, NO_TABLE_YET);
+        if (year == null || year == now.year()) return now;
+        if (now.seasons().stream().noneMatch(s -> s.year() == year)) return NO_TABLE_YET;
+        LeagueTable past = pastTables.computeIfAbsent(league + "/" + year, k -> {
+            try {
+                return get(PAST_STANDINGS.formatted(LEAGUES.get(league), year), body -> parseTable(league, body));
+            } catch (Exception e) {
+                log.warn("Falha ao ler a tabela {} de {}: {}", year, league, e.toString());
+                return null; // not cached: the next visit tries again
+            }
+        });
+        return past == null ? NO_TABLE_YET : past;
     }
 
     // Tables only change when games end: every 10 min is enough. A league that fails keeps its last good table.
@@ -169,44 +188,55 @@ public class MatchService {
 
     static LeagueTable parseTable(String league, InputStream json) {
         JsonNode root = JSON.readTree(json);
-        String season = season(root);
-        List<Standing> out = new ArrayList<>();
-        for (JsonNode e : root.path("children").path(0).path("standings").path("entries")) {
-            Map<String, Integer> stat = new HashMap<>();
-            for (JsonNode s : e.path("stats")) stat.put(s.path("name").asString(""), s.path("value").asInt(0));
-            JsonNode team = e.path("team");
-            out.add(new Standing(stat.getOrDefault("rank", 0), team.path("shortDisplayName").asString(""),
-                    https(team.path("logos").path(0).path("href").asString("")), stat.getOrDefault("points", 0),
-                    stat.getOrDefault("gamesPlayed", 0), stat.getOrDefault("wins", 0), stat.getOrDefault("ties", 0),
-                    stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0), stat.getOrDefault("pointsAgainst", 0),
-                    zone(league, season, stat.getOrDefault("rank", 0), team.path("shortDisplayName").asString(""),
-                            e.path("note").path("description").asString(""))));
-        }
-        out.sort(Comparator.comparingInt(Standing::rank));
-        return new LeagueTable(season, out);
-    }
-
-    // "2026" or "2026-27" -> "2026" or "2026/27".
-    private static String season(JsonNode root) {
         int year = root.path("season").path("year").asInt(0);
-        for (JsonNode s : root.path("seasons"))
-            if (s.path("year").asInt(-1) == year) return s.path("seasonYears").asString("").replace('-', '/');
-        return year > 0 ? String.valueOf(year) : "";
+        List<LeagueTable.Season> seasons = new ArrayList<>();
+        for (JsonNode s : root.path("seasons")) // the season shown and the ones before it
+            if (s.path("year").asInt(0) <= year)
+                seasons.add(new LeagueTable.Season(s.path("year").asInt(0), s.path("seasonYears").asString("").replace('-', '/')));
+        seasons.sort(Comparator.comparingInt(LeagueTable.Season::year).reversed());
+        if (seasons.size() > SEASONS) seasons.subList(SEASONS, seasons.size()).clear();
+        String label = seasons.stream().filter(s -> s.year() == year).map(LeagueTable.Season::label).findFirst()
+                .orElse(year > 0 ? String.valueOf(year) : "");
+        JsonNode children = root.path("children");
+        List<LeagueTable.Group> groups = new ArrayList<>();
+        for (JsonNode child : children) {
+            List<Standing> rows = new ArrayList<>();
+            for (JsonNode e : child.path("standings").path("entries")) {
+                Map<String, Integer> stat = new HashMap<>();
+                for (JsonNode s : e.path("stats")) stat.put(s.path("name").asString(""), s.path("value").asInt(0));
+                JsonNode team = e.path("team");
+                String name = team.path("shortDisplayName").asString("");
+                int rank = stat.getOrDefault("rank", 0);
+                rows.add(new Standing(rank, name, https(team.path("logos").path(0).path("href").asString("")),
+                        stat.getOrDefault("points", 0), stat.getOrDefault("gamesPlayed", 0), stat.getOrDefault("wins", 0),
+                        stat.getOrDefault("ties", 0), stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0),
+                        stat.getOrDefault("pointsAgainst", 0),
+                        zone(league, year, rank, name, e.path("note").path("description").asString(""))));
+            }
+            rows.sort(Comparator.comparingInt(Standing::rank));
+            // Old Champions League seasons have 8 groups ("UEFA Champions League - Group A" -> "Grupo A");
+            // a league has one table and no group name.
+            String group = children.size() > 1 ? child.path("name").asString("").replaceFirst("(?i)^.*\\bgroup\\s+", "Grupo ") : null;
+            groups.add(new LeagueTable.Group(group, rows));
+        }
+        return new LeagueTable(year, label, groups, seasons);
     }
 
-    static String zone(String league, String season, int rank, String team, String note) {
-        // ESPN sends no zones for the Brasileirão. The spots move every year with the cup winners, so each
-        // finished season is written here as it ended; any other season gets the base rule (G4, G6, 7th-12th, Z4).
-        // shortcut: add the next season's final spots here when it ends.
+    static String zone(String league, int year, int rank, String team, String note) {
+        // ESPN sends no zones for the Brasileirão. Relegation is 17th-20th in every season since 2006. The
+        // continental spots move every year with the cup winners, so a finished season shows them only once
+        // checked and written here; a season still running gets the base rule (G4, G6, 7th-12th).
+        // shortcut: past seasons before 2026 show relegation only; add their spots here once researched.
         if (league.equals("Brasileirão")) {
-            boolean y2026 = season.equals("2026");
+            if (rank >= 17) return "Rebaixamento";
+            if (year < 2026) return null;
+            boolean y2026 = year == 2026;
             // 2026: Palmeiras won the Libertadores and Grêmio (16th) the Copa do Brasil, so the spots moved down:
             // 1st-5th group stage, 6th-7th qualifiers, 8th-13th Sul-Americana (CBF final table, 03/12/2026).
             if (y2026 && team.equals("Grêmio")) return "Libertadores (Copa do Brasil)";
             if (rank >= 1 && rank <= (y2026 ? 5 : 4)) return "Libertadores";
             if (rank >= 1 && rank <= (y2026 ? 7 : 6)) return "Pré-Libertadores";
             if (rank >= 1 && rank <= (y2026 ? 13 : 12)) return "Sul-Americana";
-            if (rank >= 17) return "Rebaixamento";
             return null;
         }
         return note.isBlank() ? null : ZONES.getOrDefault(note.strip().toLowerCase(), note.strip());

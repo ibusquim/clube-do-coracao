@@ -25,9 +25,12 @@ class MatchServiceTest {
                 ]}}]}
                 """;
         var table = MatchService.parseTable("La Liga", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
-        var rows = table.rows();
+        var rows = table.groups().getFirst().rows();
 
+        assertEquals(2026, table.year());
         assertEquals("2026/27", table.season());
+        assertNull(table.groups().getFirst().name());
+        assertEquals(List.of(new LeagueTable.Season(2026, "2026/27"), new LeagueTable.Season(2025, "2025/26")), table.seasons());
 
         assertEquals(List.of("Flamengo", "Palmeiras"), rows.stream().map(Standing::team).toList());
         assertEquals(82, rows.getFirst().points());
@@ -37,21 +40,36 @@ class MatchServiceTest {
     }
 
     @Test
+    void oldChampionsLeagueSeasonsHaveGroups() {
+        var json = """
+                {"season":{"year":2016},"children":[
+                  {"name":"GROUP A","standings":{"entries":[{"team":{"shortDisplayName":"PSG"},"stats":[{"name":"rank","value":1.0}]}]}},
+                  {"name":"UEFA Champions League - Group B","standings":{"entries":[{"team":{"shortDisplayName":"Napoli"},"stats":[{"name":"rank","value":1.0}]}]}}]}
+                """;
+        var table = MatchService.parseTable("Champions League", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+        assertEquals(List.of("Grupo A", "Grupo B"), table.groups().stream().map(LeagueTable.Group::name).toList());
+        assertEquals("2016", table.season());
+    }
+
+    @Test
     void zonesFollowTheBrasileiraoRuleOrTranslateEspnNotes() {
         // 2026 as it ended: G5, 6th-7th qualifiers, 8th-13th Sul-Americana, Grêmio in via the Copa do Brasil.
-        assertEquals("Libertadores", MatchService.zone("Brasileirão", "2026", 5, "Bahia", ""));
-        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", "2026", 7, "Santos", ""));
-        assertEquals("Sul-Americana", MatchService.zone("Brasileirão", "2026", 13, "Coritiba", ""));
-        assertNull(MatchService.zone("Brasileirão", "2026", 14, "Vitória", ""));
-        assertEquals("Libertadores (Copa do Brasil)", MatchService.zone("Brasileirão", "2026", 16, "Grêmio", ""));
-        assertEquals("Rebaixamento", MatchService.zone("Brasileirão", "2026", 17, "Botafogo", ""));
-        // Any other season: base rule.
-        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", "2027", 5, "X", ""));
-        assertNull(MatchService.zone("Brasileirão", "2027", 13, "X", ""));
-        assertEquals("Rebaixamento", MatchService.zone("Premier League", "2026/27", 18, "X", "Relegation"));
-        assertEquals("Oitavas de final", MatchService.zone("Champions League", "2026/27", 1, "X", "Qualifies for round of 16"));
-        assertEquals("Something new", MatchService.zone("La Liga", "2026/27", 5, "X", " Something new "));
-        assertNull(MatchService.zone("La Liga", "2026/27", 10, "X", ""));
+        assertEquals("Libertadores", MatchService.zone("Brasileirão", 2026, 5, "Bahia", ""));
+        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2026, 7, "Santos", ""));
+        assertEquals("Sul-Americana", MatchService.zone("Brasileirão", 2026, 13, "Coritiba", ""));
+        assertNull(MatchService.zone("Brasileirão", 2026, 14, "Vitória", ""));
+        assertEquals("Libertadores (Copa do Brasil)", MatchService.zone("Brasileirão", 2026, 16, "Grêmio", ""));
+        assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 2026, 17, "Botafogo", ""));
+        // A season still running: base rule.
+        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2027, 5, "X", ""));
+        assertNull(MatchService.zone("Brasileirão", 2027, 13, "X", ""));
+        // Past seasons not checked yet: relegation only.
+        assertNull(MatchService.zone("Brasileirão", 2024, 1, "X", ""));
+        assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 2024, 20, "X", ""));
+        assertEquals("Rebaixamento", MatchService.zone("Premier League", 2026, 18, "X", "Relegation"));
+        assertEquals("Oitavas de final", MatchService.zone("Champions League", 2026, 1, "X", "Qualifies for round of 16"));
+        assertEquals("Something new", MatchService.zone("La Liga", 2026, 5, "X", " Something new "));
+        assertNull(MatchService.zone("La Liga", 2026, 10, "X", ""));
     }
 
     @Test

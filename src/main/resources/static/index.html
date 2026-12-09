@@ -172,7 +172,11 @@
     .standings .rank[style] { box-shadow: inset 4px 0 0 var(--zone); } /* qualification zone bar */
     .table-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 8px 0 4px; }
     .table-head h3 { font-stretch: 125%; font-weight: 800; font-size: 22px; margin: 0; }
-    .table-head span { color: var(--muted); font-size: 14px; font-weight: 500; }
+    .season-pick { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 500; }
+    .season-pick select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 10px; font: 600 14px var(--font); cursor: pointer; }
+    .standings .group th { text-align: left; font-size: 15px; font-weight: 700; color: var(--text); padding: 28px 6px 8px; border-bottom: 2px solid var(--text); }
+    .standings.loading { opacity: .4; }
+    .no-form .form-col, .no-form ~ .form-key { display: none; }
     .legend { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
     .legend li { display: flex; align-items: center; gap: 8px; }
     .legend li::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--zone); }
@@ -278,7 +282,7 @@
   <section id="campeonatos" class="wrap page-head" hidden>
     <h2 class="section">Campeonatos</h2>
     <div class="filters" id="tables" role="group" aria-label="Campeonato"></div>
-    <div class="table-head"><h3 id="table-name"></h3><span id="table-season"></span></div>
+    <div class="table-head"><h3 id="table-name"></h3><label class="season-pick">Temporada <select id="table-season"></select></label></div>
     <div class="table-wrap">
       <table class="standings" id="standings">
         <thead><tr>
@@ -287,7 +291,7 @@
           <th scope="col" class="opt"><abbr title="Vitórias">V</abbr></th><th scope="col" class="opt"><abbr title="Empates">E</abbr></th>
           <th scope="col" class="opt"><abbr title="Derrotas">D</abbr></th><th scope="col" class="opt"><abbr title="Gols pró">GP</abbr></th>
           <th scope="col" class="opt"><abbr title="Gols contra">GC</abbr></th><th scope="col"><abbr title="Saldo de gols">SG</abbr></th>
-          <th scope="col">Últimos 5</th>
+          <th scope="col" class="form-col">Últimos 5</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -668,6 +672,10 @@
   /* ---------- League tables ---------- */
   const standings = document.querySelector('#standings tbody');
   let tableLeague = ''; // '' = the server's default (Brasileirão)
+  let tableSeason = ''; // '' = the current season
+  let tableTicket = 0; // a slow old-season answer must not overwrite a newer pick
+  const seasonPick = document.getElementById('table-season');
+  seasonPick.onchange = () => { tableSeason = seasonPick.value; loadTable(); };
 
   // Same color for the same kind of spot in every league: top continental cup, its qualifiers, second cup, relegation.
   const ZONE_COLORS = {
@@ -683,7 +691,7 @@
 
   // Last 5 games, oldest on the left; each symbol also has its name for screen readers and on hover.
   function formCell(results = []) {
-    const td = el('td');
+    const td = el('td', 'form-col');
     const box = el('span', 'form');
     box.append(...results.filter(r => RESULT[r]).map(r => {
       const i = el('i', r, RESULT[r][0]);
@@ -724,33 +732,62 @@
   }
 
   async function loadTable() {
+    const ticket = ++tableTicket;
+    const table = document.getElementById('standings');
+    table.classList.add('loading');
     try {
-      const res = await fetch('/api/tabelas' + (tableLeague ? '?league=' + encodeURIComponent(tableLeague) : ''));
+      const q = new URLSearchParams();
+      if (tableLeague) q.set('league', tableLeague);
+      if (tableSeason) q.set('season', tableSeason);
+      const res = await fetch('/api/tabelas?' + q);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
+      if (ticket !== tableTicket) return;
       tableLeague = data.league;
       document.getElementById('tables').replaceChildren(...data.leagues.map(l => {
         const b = el('button', 'chip', l);
         b.setAttribute('aria-pressed', l === tableLeague);
-        b.onclick = () => { tableLeague = l; loadTable(); };
+        b.onclick = () => { tableLeague = l; tableSeason = ''; loadTable(); };
         return b;
       }));
-      document.getElementById('standings').setAttribute('aria-label', 'Tabela: ' + tableLeague);
+      seasonPick.replaceChildren(...data.seasons.map(s => {
+        const o = el('option', '', s.label);
+        o.value = s.year;
+        o.selected = s.year === data.year;
+        return o;
+      }));
+      seasonPick.hidden = !data.seasons.length;
+      table.setAttribute('aria-label', `Tabela: ${tableLeague} ${data.season}`);
       document.getElementById('table-name').textContent = tableLeague;
-      document.getElementById('table-season').textContent = data.season ? 'Temporada ' + data.season : '';
-      const zones = [...new Set(data.rows.map(t => t.zone).filter(Boolean))];
+      const form = data.form || {};
+      table.classList.toggle('no-form', !Object.keys(form).length); // old seasons: no recent games to show
+      const rows = data.groups.flatMap(g => g.rows);
+      const zones = [...new Set(rows.map(t => t.zone).filter(Boolean))];
       document.getElementById('legend').replaceChildren(...zones.map(z => {
         const li = el('li', '', z);
         li.style.setProperty('--zone', zoneColor(z));
         return li;
       }));
-      if (data.rows.length) standings.replaceChildren(...data.rows.map(t => tableRow(t, data.form || {})));
-      else tableMessage('Tabela indisponível no momento. Tente de novo em alguns minutos.');
+      if (!rows.length) return tableMessage('Tabela indisponível no momento. Tente de novo em alguns minutos.');
+      standings.replaceChildren(...data.groups.flatMap(g => {
+        const out = g.rows.map(t => tableRow(t, form));
+        if (g.name) {
+          const head = el('tr', 'group');
+          const th = el('th', '', g.name);
+          th.colSpan = 11; th.scope = 'colgroup';
+          head.append(th);
+          out.unshift(head);
+        }
+        return out;
+      }));
     } catch (e) {
       console.error('Falha ao carregar a tabela', e);
-      tableMessage('Não foi possível carregar a tabela. Tente de novo em instantes.');
+      if (ticket === tableTicket) tableMessage('Não foi possível carregar a tabela. Tente de novo em instantes.');
+    } finally {
+      if (ticket === tableTicket) table.classList.remove('loading');
     }
   }
+
 
   function route() {
     const page = ['#noticias', '#jogos', '#campeonatos'].includes(location.hash) ? location.hash.slice(1) : 'inicio';

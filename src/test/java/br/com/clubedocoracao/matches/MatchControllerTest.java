@@ -19,6 +19,11 @@ class MatchControllerTest {
         public List<Match> matches() {
             return fake;
         }
+
+        @Override
+        public List<Standing> table(String league) {
+            return league.equals("Brasileirão") ? List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33)) : List.of();
+        }
     });
 
     @Test
@@ -74,5 +79,14 @@ class MatchControllerTest {
         assertEquals(List.of("Arsenal"), page.items().stream().map(m -> m.home().name()).toList());
         assertEquals(List.of("Brasileirão", "Copa do Brasil", "Premier League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "Champions League"), page.leagues());
         assertEquals(2, controller.list(null, "", null, 0, 10).items().size());
+    }
+
+    @Test
+    void tableDefaultsToBrasileiraoAndSkipsTheCup() {
+        var page = controller.table(null);
+        assertEquals("Brasileirão", page.league());
+        assertEquals("Flamengo", page.rows().getFirst().team());
+        assertFalse(page.leagues().contains("Copa do Brasil"));
+        assertEquals(0, controller.table("Premier League").rows().size());
     }
 }

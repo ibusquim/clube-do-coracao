@@ -19,10 +19,13 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
@@ -33,6 +36,9 @@ public class MatchService {
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
     // Free public ESPN API, no key (unofficial: may change without notice). dates=YYYYMM returns the whole month.
     private static final String SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/soccer/%s/scoreboard?dates=%s";
+    private static final String STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer/%s/standings";
+    // Knockout cup: ESPN has no table for it.
+    private static final String NO_TABLE = "Copa do Brasil";
     // Display name -> ESPN league code. Order here is the order of the filter chips.
     static final Map<String, String> LEAGUES = new LinkedHashMap<>();
     static {
@@ -63,6 +69,7 @@ public class MatchService {
     private final Map<String, List<Match>> lastMonth = new ConcurrentHashMap<>();
     private volatile YearMonth lastMonthRead;
     private volatile Instant updatedAt;
+    private final Map<String, List<Standing>> tables = new ConcurrentHashMap<>();
 
     public List<Match> matches() {
         return Stream.concat(lastMonth.values().stream(), byLeague.values().stream()).flatMap(List::stream).toList();
@@ -74,6 +81,26 @@ public class MatchService {
 
     public Instant updatedAt() {
         return updatedAt;
+    }
+
+    public List<String> tableLeagues() {
+        return LEAGUES.keySet().stream().filter(l -> !l.equals(NO_TABLE)).toList();
+    }
+
+    public List<Standing> table(String league) {
+        return tables.getOrDefault(league, List.of());
+    }
+
+    // Tables only change when games end: every 10 min is enough. A league that fails keeps its last good table.
+    @Scheduled(fixedDelayString = "${matches.tables-ms:600000}")
+    public void refreshTables() {
+        for (String league : tableLeagues()) {
+            try {
+                tables.put(league, get(STANDINGS.formatted(LEAGUES.get(league)), MatchService::parseTable));
+            } catch (Exception e) {
+                log.warn("Falha ao atualizar a tabela de {}: {}", league, e.toString());
+            }
+        }
     }
 
     // Ticks every 30 s but only calls ESPN when a game is live/near kickoff or IDLE has passed: cost is fixed, not per visitor.
@@ -113,14 +140,33 @@ public class MatchService {
     }
 
     private List<Match> fetch(String league, String code, YearMonth month) throws Exception {
-        var req = HttpRequest.newBuilder(URI.create(SCOREBOARD.formatted(code, month.format(MONTH)))).timeout(Duration.ofSeconds(15))
+        return get(SCOREBOARD.formatted(code, month.format(MONTH)), body -> parse(league, body));
+    }
+
+    private <T> T get(String url, Function<InputStream, T> parser) throws Exception {
+        var req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15))
                 .header("User-Agent", "ClubeDoCoracao/1.0").build();
         var res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
         if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
         boolean gzip = res.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase).isPresent();
         try (InputStream body = gzip ? new GZIPInputStream(res.body()) : res.body()) { // ESPN sends gzip unasked
-            return parse(league, body);
+            return parser.apply(body);
         }
+    }
+
+    static List<Standing> parseTable(InputStream json) {
+        List<Standing> out = new ArrayList<>();
+        for (JsonNode e : JSON.readTree(json).path("children").path(0).path("standings").path("entries")) {
+            Map<String, Integer> stat = new HashMap<>();
+            for (JsonNode s : e.path("stats")) stat.put(s.path("name").asString(""), s.path("value").asInt(0));
+            JsonNode team = e.path("team");
+            out.add(new Standing(stat.getOrDefault("rank", 0), team.path("shortDisplayName").asString(""),
+                    https(team.path("logos").path(0).path("href").asString("")), stat.getOrDefault("points", 0),
+                    stat.getOrDefault("gamesPlayed", 0), stat.getOrDefault("wins", 0), stat.getOrDefault("ties", 0),
+                    stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0), stat.getOrDefault("pointsAgainst", 0)));
+        }
+        out.sort(Comparator.comparingInt(Standing::rank));
+        return out;
     }
 
     static List<Match> parse(String league, InputStream json) {

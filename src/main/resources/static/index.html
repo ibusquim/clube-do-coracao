@@ -161,6 +161,17 @@
     .where :first-child { color: var(--text); }
 
     .empty { color: var(--muted); padding: 40px 0; }
+
+    /* ---------- League tables ---------- */
+    .table-wrap { overflow-x: auto; margin-bottom: 60px; }
+    .standings { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .standings th { font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 6px; border-bottom: 2px solid var(--text); }
+    .standings th abbr { text-decoration: none; }
+    .standings td { text-align: center; padding: 12px 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+    .standings .rank { color: var(--muted); width: 2.5em; }
+    .standings .team { text-align: left; width: 100%; }
+    .standings .team > span { display: flex; align-items: center; gap: 12px; font-weight: 600; white-space: nowrap; }
+    .standings .pts { font-stretch: 125%; font-weight: 800; font-size: 17px; }
     .more { display: flex; justify-content: center; margin: -30px 0 60px; }
     footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 24px 0 40px; }
     [hidden] { display: none !important; }
@@ -170,7 +181,8 @@
       .logo .emoji { display: none; }
       header .wrap { padding: 0 14px; }
       nav a { padding: 8px 9px; font-size: 13px; }
-      nav { gap: 2px; }
+      nav { gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+      .standings .opt { display: none; }
       .fixture { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); gap: 6px 10px; }
       h2.section { font-size: 28px; }
       .fixture .when, .where { grid-column: 1 / -1; }
@@ -197,6 +209,7 @@
     <nav>
       <a href="#inicio">Início</a>
       <a href="#jogos">Jogos</a>
+      <a href="#campeonatos">Campeonatos</a>
       <a href="#noticias">Notícias</a>
     </nav>
   </div>
@@ -245,6 +258,23 @@
     <label class="search"><span aria-hidden="true">🔍</span><input id="team" type="search" placeholder="Buscar time" aria-label="Buscar time" autocomplete="off"></label>
     <div class="fixtures" id="games" aria-live="polite"></div>
     <div class="more" id="games-more"></div>
+  </section>
+
+  <section id="campeonatos" class="wrap page-head" hidden>
+    <h2 class="section">Campeonatos</h2>
+    <div class="filters" id="tables" role="group" aria-label="Campeonato"></div>
+    <div class="table-wrap">
+      <table class="standings" id="standings">
+        <thead><tr>
+          <th scope="col"><abbr title="Posição">#</abbr></th><th scope="col" class="team">Time</th>
+          <th scope="col"><abbr title="Pontos">P</abbr></th><th scope="col"><abbr title="Jogos">J</abbr></th>
+          <th scope="col" class="opt"><abbr title="Vitórias">V</abbr></th><th scope="col" class="opt"><abbr title="Empates">E</abbr></th>
+          <th scope="col" class="opt"><abbr title="Derrotas">D</abbr></th><th scope="col" class="opt"><abbr title="Gols pró">GP</abbr></th>
+          <th scope="col" class="opt"><abbr title="Gols contra">GC</abbr></th><th scope="col"><abbr title="Saldo de gols">SG</abbr></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </section>
 
   <section id="noticias" class="wrap page-head" hidden>
@@ -616,9 +646,56 @@
   // Polls only while the games page is open and the tab is visible.
   setInterval(() => { if (!document.hidden && location.hash === '#jogos') loadMatches(); }, MATCH_REFRESH_MS);
 
+  /* ---------- League tables ---------- */
+  const standings = document.querySelector('#standings tbody');
+  let tableLeague = ''; // '' = the server's default (Brasileirão)
+
+  function tableRow(t) {
+    const r = el('tr');
+    const name = el('span');
+    name.append(crest({ logo: t.logo }), el('span', '', t.team)); // API text: textContent only
+    const td = (cls, v) => el('td', cls, String(v));
+    const team = el('td', 'team');
+    team.append(name);
+    const sg = t.goalsFor - t.goalsAgainst;
+    r.append(td('rank', t.rank), team, td('pts', t.points), td('', t.played), td('opt', t.wins), td('opt', t.ties),
+      td('opt', t.losses), td('opt', t.goalsFor), td('opt', t.goalsAgainst), td('', sg > 0 ? '+' + sg : sg));
+    return r;
+  }
+
+  function tableMessage(text) {
+    const c = el('td', 'empty', text);
+    c.colSpan = 10;
+    const r = el('tr');
+    r.append(c);
+    standings.replaceChildren(r);
+  }
+
+  async function loadTable() {
+    try {
+      const res = await fetch('/api/tabelas' + (tableLeague ? '?league=' + encodeURIComponent(tableLeague) : ''));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      tableLeague = data.league;
+      document.getElementById('tables').replaceChildren(...data.leagues.map(l => {
+        const b = el('button', 'chip', l);
+        b.setAttribute('aria-pressed', l === tableLeague);
+        b.onclick = () => { tableLeague = l; loadTable(); };
+        return b;
+      }));
+      document.getElementById('standings').setAttribute('aria-label', 'Tabela: ' + tableLeague);
+      if (data.rows.length) standings.replaceChildren(...data.rows.map(tableRow));
+      else tableMessage('Tabela indisponível no momento. Tente de novo em alguns minutos.');
+    } catch (e) {
+      console.error('Falha ao carregar a tabela', e);
+      tableMessage('Não foi possível carregar a tabela. Tente de novo em instantes.');
+    }
+  }
+
   function route() {
-    const page = ['#noticias', '#jogos'].includes(location.hash) ? location.hash.slice(1) : 'inicio';
+    const page = ['#noticias', '#jogos', '#campeonatos'].includes(location.hash) ? location.hash.slice(1) : 'inicio';
     if (page === 'jogos') loadMatches();
+    if (page === 'campeonatos') loadTable();
     document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== page);
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     window.scrollTo({ top: 0, behavior: 'instant' });

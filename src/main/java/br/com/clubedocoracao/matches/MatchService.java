@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
 @Service
@@ -58,10 +59,13 @@ public class MatchService {
             .build();
     // Per-league cache: a league that fails keeps its last good games.
     private final Map<String, List<Match>> byLeague = new ConcurrentHashMap<>();
+    // Last month's games are already finished: read once per month for the results view, not on every refresh.
+    private final Map<String, List<Match>> lastMonth = new ConcurrentHashMap<>();
+    private volatile YearMonth lastMonthRead;
     private volatile Instant updatedAt;
 
     public List<Match> matches() {
-        return byLeague.values().stream().flatMap(List::stream).toList();
+        return Stream.concat(lastMonth.values().stream(), byLeague.values().stream()).flatMap(List::stream).toList();
     }
 
     public List<String> leagues() {
@@ -78,6 +82,18 @@ public class MatchService {
         Instant now = Instant.now();
         if (updatedAt != null && !busy(matches(), now) && updatedAt.isAfter(now.minus(IDLE))) return;
         var month = YearMonth.now(BRASILIA);
+        if (!month.minusMonths(1).equals(lastMonthRead)) {
+            boolean ok = true;
+            for (var league : LEAGUES.entrySet()) {
+                try {
+                    lastMonth.put(league.getKey(), fetch(league.getKey(), league.getValue(), month.minusMonths(1)));
+                } catch (Exception e) {
+                    ok = false; // try again on the next refresh
+                    log.warn("Falha ao ler o mês passado de {}: {}", league.getKey(), e.toString());
+                }
+            }
+            if (ok) lastMonthRead = month.minusMonths(1);
+        }
         LEAGUES.forEach((name, code) -> {
             try {
                 List<Match> all = new ArrayList<>(fetch(name, code, month));

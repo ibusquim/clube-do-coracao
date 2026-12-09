@@ -21,13 +21,14 @@ public class MatchController {
         this.matches = matches;
     }
 
-    /** live = true: items are games in progress; false: the next scheduled games. */
+    /** live = true: a game matching the filters is in progress (it comes first in the default view). */
     public record MatchPage(Instant updatedAt, boolean live, int total, List<String> leagues, List<Match> items) {
     }
 
     @GetMapping("/api/jogos")
     public MatchPage list(@RequestParam(required = false) String q,
                           @RequestParam(required = false) String league,
+                          @RequestParam(required = false) String status,
                           @RequestParam(defaultValue = "0") int offset,
                           @RequestParam(defaultValue = "10") int limit) {
         String term = q == null ? "" : fold(q.strip());
@@ -36,11 +37,15 @@ public class MatchController {
                 .filter(m -> fold(m.home().name()).contains(term) || fold(m.away().name()).contains(term))
                 .sorted(Comparator.comparing(Match::date, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        List<Match> live = mine.stream().filter(m -> m.state().equals("in")).toList();
-        List<Match> items = live.isEmpty() ? mine.stream().filter(m -> m.state().equals("pre")).toList() : live;
+        boolean live = mine.stream().anyMatch(m -> m.state().equals("in"));
+        // "resultados": finished games, newest first. Otherwise live games, then the scheduled ones by kickoff.
+        List<Match> items = "resultados".equals(status)
+                ? mine.reversed().stream().filter(m -> m.state().equals("post")).toList()
+                : mine.stream().filter(m -> !m.state().equals("post"))
+                        .sorted(Comparator.comparing(m -> !m.state().equals("in"))).toList();
         int from = Math.clamp(offset, 0, items.size());
         int to = Math.min(items.size(), from + Math.clamp(limit, 1, MAX_LIMIT));
-        return new MatchPage(matches.updatedAt(), !live.isEmpty(), items.size(), matches.leagues(), items.subList(from, to));
+        return new MatchPage(matches.updatedAt(), live, items.size(), matches.leagues(), items.subList(from, to));
     }
 
     // "gremio" finds "Grêmio".

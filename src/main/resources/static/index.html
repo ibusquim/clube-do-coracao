@@ -134,7 +134,11 @@
        The scoreboard numerals are the page's one loud element: Archivo at full width and weight. */
     .crest { width: 22px; height: 22px; object-fit: contain; flex: none; }
     .score { font-stretch: 125%; font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
-    .fixture:not(.on) .score { color: var(--muted); font-weight: 400; font-stretch: 100%; font-size: 18px; }
+    .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+    .tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 10px 0; color: var(--muted); font: 700 16px var(--font); cursor: pointer; }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { color: var(--text); border-color: var(--text); }
+    .fixture:not(.on):not(.done) .score { color: var(--muted); font-weight: 400; font-stretch: 100%; font-size: 18px; }
     .when { color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .on .when { color: var(--text); font-weight: 700; }
     .on .when::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--text); vertical-align: 1px; animation: pulse 1.6s infinite; }
@@ -232,7 +236,11 @@
   </section>
 
   <section id="jogos" class="wrap page-head" hidden>
-    <h2 class="section"><span data-scores-title>Jogos</span> <span class="live" data-scores-updated>ao vivo</span></h2>
+    <h2 class="section">Jogos <span class="live" data-scores-updated>ao vivo</span></h2>
+    <div class="tabs" role="tablist" aria-label="Jogos">
+      <button class="tab" role="tab" data-status="" aria-selected="true">Ao vivo e próximos</button>
+      <button class="tab" role="tab" data-status="resultados" aria-selected="false">Resultados</button>
+    </div>
     <div class="filters" id="leagues" role="group" aria-label="Campeonato"></div>
     <label class="search"><span aria-hidden="true">🔍</span><input id="team" type="search" placeholder="Buscar time" aria-label="Buscar time" autocomplete="off"></label>
     <div class="fixtures" id="games" aria-live="polite"></div>
@@ -491,7 +499,7 @@
 
   function when(m) {
     if (m.state === 'in') return m.detail === 'HT' ? 'Intervalo' : m.clock;
-    return new Date(m.date).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return m.state === 'post' ? 'Encerrado' : clock(m.date);
   }
 
   const day = d => new Date(d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -504,20 +512,20 @@
     return i;
   }
 
-  // Live shows the score; a scheduled game shows "×" (no score yet).
-  const score = m => el('span', 'score', m.state === 'in' ? `${m.home.score}–${m.away.score}` : 'x');
+  // Live and finished games show the score; a scheduled game shows "x" (no score yet).
+  const score = m => el('span', 'score', m.state !== 'pre' ? `${m.home.score}–${m.away.score}` : 'x');
 
   // API text is external: textContent only.
   // Games page row: time | home score away | league and stadium.
   function fixtureRow(m) {
-    const r = el('div', m.state === 'in' ? 'fixture on' : 'fixture');
+    const r = el('div', { in: 'fixture on', post: 'fixture done' }[m.state] || 'fixture');
     const home = el('span', 'club home');
     home.append(el('span', '', m.home.name), crest(m.home));
     const away = el('span', 'club');
     away.append(crest(m.away), el('span', '', m.away.name));
     const where = el('span', 'where');
     where.append(el('span', '', m.league), el('span', '', [m.venue, m.city].filter(Boolean).join(', ')));
-    r.append(el('span', 'when', m.state === 'in' ? when(m) : clock(m.date)), home, score(m), away, where);
+    r.append(el('span', 'when', when(m)), home, score(m), away, where);
     return r;
   }
 
@@ -525,6 +533,14 @@
   let league = 'Todos';
   let matchItems = [];
   let matchTotal = 0;
+  let status = ''; // '' = live and upcoming, 'resultados' = finished games
+
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    status = t.dataset.status;
+    document.querySelectorAll('.tab').forEach(o => o.setAttribute('aria-selected', o === t));
+    matchItems = [];
+    loadMatches();
+  });
 
   // League chips on the games page.
   function pickLeague(l) {
@@ -558,7 +574,7 @@
       rows.push(fixtureRow(m));
     }
     games.replaceChildren(...rows);
-    if (!matchItems.length) games.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum jogo ao vivo ou agendado no momento.`));
+    if (!matchItems.length) games.append(el('p', 'empty', q.has('q') ? `Nenhum jogo encontrado para “${q.get('q')}”.` : `${q.has('league') ? league + ': n' : 'N'}enhum ${status ? 'resultado recente' : 'jogo ao vivo ou agendado no momento'}.`));
     const more = document.getElementById('games-more');
     more.replaceChildren();
     if (matchItems.length && matchItems.length < matchTotal) {
@@ -581,13 +597,13 @@
   async function loadMatches() {
     const q = new URLSearchParams({ limit: PAGE_SIZE });
     if (league !== 'Todos') q.set('league', league);
+    if (status) q.set('status', status);
     if (team.value.trim()) q.set('q', team.value.trim());
     try {
       const data = await matchApi(q);
       const fresh = new Set(data.items.map(m => m.id));
       matchItems = [...data.items, ...matchItems.filter(m => !fresh.has(m.id))]; matchTotal = data.total;
       renderGames(q);
-      document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
       document.querySelector('[data-scores-updated]').textContent = `Atualizado ${ago(data.updatedAt) || 'agora'}`;
       if (leagues.join() !== data.leagues.join()) { leagues = data.leagues; renderLeagues(); }
     } catch (e) {

@@ -62,7 +62,7 @@ class MatchControllerTest {
         fake.addAll(List.of(game("pre", T, "Grêmio", "Inter"), game("pre", T, "Arsenal", "Chelsea")));
         var page = controller.list(null, "Premier League", 0, 10);
         assertEquals(List.of("Arsenal"), page.items().stream().map(m -> m.home().name()).toList());
-        assertEquals(List.of("Brasileirão", "Premier League"), page.leagues());
+        assertEquals(List.of("Brasileirão", "Copa do Brasil", "Premier League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "Champions League"), page.leagues());
         assertEquals(2, controller.list(null, "", 0, 10).items().size());
     }
 }

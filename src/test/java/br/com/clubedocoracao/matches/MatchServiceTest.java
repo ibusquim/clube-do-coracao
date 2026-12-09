@@ -13,6 +13,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class MatchServiceTest {
 
     @Test
+    void parsesEspnStandingsSortedByRank() {
+        var json = """
+                {"children":[{"standings":{"entries":[
+                  {"team":{"shortDisplayName":"Palmeiras","logos":[{"href":"https://a.espncdn.com/pal.png"}]},
+                   "stats":[{"name":"rank","value":2.0},{"name":"points","value":76.0},{"name":"gamesPlayed","value":38.0},
+                            {"name":"pointsFor","value":60.0},{"name":"pointsAgainst","value":30.0}]},
+                  {"team":{"shortDisplayName":"Flamengo","logos":[{"href":"http://x/fla.png"}]},
+                   "stats":[{"name":"rank","value":1.0},{"name":"points","value":82.0},{"name":"wins","value":24.0}]}
+                ]}}]}
+                """;
+        var rows = MatchService.parseTable(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(List.of("Flamengo", "Palmeiras"), rows.stream().map(Standing::team).toList());
+        assertEquals(82, rows.getFirst().points());
+        assertEquals(24, rows.getFirst().wins());
+        assertNull(rows.getFirst().logo());
+        assertEquals(new Standing(2, "Palmeiras", "https://a.espncdn.com/pal.png", 76, 38, 0, 0, 0, 60, 30), rows.get(1));
+    }
+
+    @Test
     void parsesEspnScoreboard() {
         var json = """
                 {"events":[

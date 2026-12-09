@@ -8,13 +8,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.InputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -25,17 +20,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.stream.Stream;
-import java.util.zip.GZIPInputStream;
 
 @Service
 public class MatchService {
 
     private static final Logger log = LoggerFactory.getLogger(MatchService.class);
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
-    // Free public ESPN API, no key (unofficial: may change without notice). dates=YYYYMM returns the whole month.
-    private static final String SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/soccer/%s/scoreboard?dates=%s";
+    // dates=YYYYMM returns the whole month.
+    private static final String SCOREBOARD = Espn.SITE + "%s/scoreboard?dates=%s";
     private static final String STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer/%s/standings";
     private static final String PAST_STANDINGS = STANDINGS + "?season=%d";
     // Seasons offered on the tables page: the current one and the 9 before it. ESPN has older ones too.
@@ -60,7 +53,10 @@ public class MatchService {
     static final Map<String, String> LEAGUES = new LinkedHashMap<>();
     static {
         LEAGUES.put("Brasileirão", "bra.1");
+        LEAGUES.put("Série B", "bra.2");
         LEAGUES.put("Copa do Brasil", "bra.copa_do_brazil");
+        LEAGUES.put("Libertadores", "conmebol.libertadores");
+        LEAGUES.put("Sul-Americana", "conmebol.sudamericana");
         LEAGUES.put("Premier League", "eng.1");
         LEAGUES.put("La Liga", "esp.1");
         LEAGUES.put("Serie A", "ita.1");
@@ -74,12 +70,7 @@ public class MatchService {
     private static final Duration KICKOFF_SOON = Duration.ofMinutes(15);
     // A "pre" game this far past kickoff was postponed: stop treating it as about to start.
     private static final Duration STALE = Duration.ofHours(3);
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private static final JsonMapper JSON = Espn.JSON;
     // Per-league cache: a league that fails keeps its last good games.
     private final Map<String, List<Match>> byLeague = new ConcurrentHashMap<>();
     // Last month's games are already finished: read once per month for the results view, not on every refresh.
@@ -88,7 +79,7 @@ public class MatchService {
     private volatile Instant updatedAt;
     private final Map<String, LeagueTable> tables = new ConcurrentHashMap<>();
     // Past seasons never change: each one is read from ESPN the first time someone opens it, then kept.
-    // At most 7 leagues x 9 seasons (small tables), and only seasons listed by ESPN can be asked for.
+    // At most 10 leagues x 9 seasons (small tables), and only seasons listed by ESPN can be asked for.
     private final Map<String, LeagueTable> pastTables = new ConcurrentHashMap<>();
 
     public List<Match> matches() {
@@ -114,7 +105,7 @@ public class MatchService {
         if (now.seasons().stream().noneMatch(s -> s.year() == year)) return NO_TABLE_YET;
         LeagueTable past = pastTables.computeIfAbsent(league + "/" + year, k -> {
             try {
-                return get(PAST_STANDINGS.formatted(LEAGUES.get(league), year), body -> parseTable(league, body));
+                return Espn.get(PAST_STANDINGS.formatted(LEAGUES.get(league), year), body -> parseTable(league, body));
             } catch (Exception e) {
                 log.warn("Falha ao ler a tabela {} de {}: {}", year, league, e.toString());
                 return null; // not cached: the next visit tries again
@@ -128,7 +119,7 @@ public class MatchService {
     public void refreshTables() {
         for (String league : tableLeagues()) {
             try {
-                tables.put(league, get(STANDINGS.formatted(LEAGUES.get(league)), body -> parseTable(league, body)));
+                tables.put(league, Espn.get(STANDINGS.formatted(LEAGUES.get(league)), body -> parseTable(league, body)));
             } catch (Exception e) {
                 log.warn("Falha ao atualizar a tabela de {}: {}", league, e.toString());
             }
@@ -172,18 +163,7 @@ public class MatchService {
     }
 
     private List<Match> fetch(String league, String code, YearMonth month) throws Exception {
-        return get(SCOREBOARD.formatted(code, month.format(MONTH)), body -> parse(league, body));
-    }
-
-    private <T> T get(String url, Function<InputStream, T> parser) throws Exception {
-        var req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15))
-                .header("User-Agent", "ClubeDoCoracao/1.0").build();
-        var res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
-        if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
-        boolean gzip = res.headers().firstValue("Content-Encoding").filter("gzip"::equalsIgnoreCase).isPresent();
-        try (InputStream body = gzip ? new GZIPInputStream(res.body()) : res.body()) { // ESPN sends gzip unasked
-            return parser.apply(body);
-        }
+        return Espn.get(SCOREBOARD.formatted(code, month.format(MONTH)), body -> parse(league, body));
     }
 
     static LeagueTable parseTable(String league, InputStream json) {
@@ -205,9 +185,9 @@ public class MatchService {
                 Map<String, Integer> stat = new HashMap<>();
                 for (JsonNode s : e.path("stats")) stat.put(s.path("name").asString(""), s.path("value").asInt(0));
                 JsonNode team = e.path("team");
-                String name = team.path("shortDisplayName").asString("");
+                String name = team.path("shortDisplayName").asString("").strip();
                 int rank = stat.getOrDefault("rank", 0);
-                rows.add(new Standing(rank, name, https(team.path("logos").path(0).path("href").asString("")),
+                rows.add(new Standing(rank, team.path("id").asString(""), name, Espn.https(team.path("logos").path(0).path("href").asString("")),
                         stat.getOrDefault("points", 0), stat.getOrDefault("gamesPlayed", 0), stat.getOrDefault("wins", 0),
                         stat.getOrDefault("ties", 0), stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0),
                         stat.getOrDefault("pointsAgainst", 0),
@@ -245,8 +225,10 @@ public class MatchService {
                     "Cruzeiro, Vasco, Vitória, Atlético-MG, Fluminense, Grêmio"),
             2025, spots("Flamengo, Palmeiras, Cruzeiro, Mirassol, Fluminense, Corinthians (campeão da Copa do Brasil)",
                     "Botafogo, Bahia", "São Paulo, Grêmio, Bragantino, Atlético-MG, Santos, Vasco"),
-            2026, spots("Flamengo, Palmeiras, Cruzeiro, Fluminense, Bahia, Grêmio (campeão da Copa do Brasil)", "Athletico-PR, Santos",
-                    "Bragantino, Vasco, Atlético-MG, São Paulo, Corinthians, Coritiba"));
+            // 2026: Palmeiras won both the Libertadores (28/11) and the Copa do Brasil (06/12, over Grêmio), so both
+            // spots passed down the table, as in 2022 (Flamengo): 1st-6th group stage, 7th-8th qualifiers, 9th-14th Sul-Americana.
+            2026, spots("Flamengo, Palmeiras (campeão da Libertadores e da Copa do Brasil), Cruzeiro, Fluminense, Bahia, Athletico-PR",
+                    "Santos, Bragantino", "Vasco, Atlético-MG, São Paulo, Corinthians, Coritiba, Vitória"));
     private static final int LAST_KNOWN = 2026;
 
     // "Cruzeiro (campeão da Copa do Brasil)" -> Cruzeiro: "Libertadores (campeão da Copa do Brasil)".
@@ -277,34 +259,34 @@ public class MatchService {
     static List<Match> parse(String league, InputStream json) {
         List<Match> out = new ArrayList<>();
         for (JsonNode e : JSON.readTree(json).path("events")) {
-            JsonNode game = e.path("competitions").path(0);
-            Match.Side home = null, away = null;
-            for (JsonNode c : game.path("competitors")) {
-                var side = new Match.Side(c.path("team").path("shortDisplayName").asString(""),
-                        https(c.path("team").path("logo").asString("")), c.path("score").asString(""));
-                if (c.path("homeAway").asString("").equals("home")) home = side; else away = side;
-            }
-            if (home == null || away == null) continue;
-            JsonNode status = e.path("status");
-            out.add(new Match(e.path("id").asString(""), league, date(e.path("date").asString("")),
-                    status.path("type").path("state").asString(""), status.path("displayClock").asString(""),
-                    status.path("type").path("shortDetail").asString(""), home, away,
-                    game.path("venue").path("fullName").asString(""),
-                    game.path("venue").path("address").path("city").asString("")));
+            Match m = match(league, e);
+            if (m != null) out.add(m);
         }
         return out;
     }
 
-    // Logo URLs end up in <img src>: accept only https.
-    private static String https(String url) {
-        return url.startsWith("https://") ? url : null;
-    }
-
-    private static Instant date(String s) {
-        try {
-            return OffsetDateTime.parse(s, DateTimeFormatter.ISO_OFFSET_DATE_TIME).toInstant(); // ESPN omits seconds: "2026-12-03T00:30Z"
-        } catch (Exception e) {
-            return null;
+    /**
+     * One ESPN event (scoreboard or team schedule) as a Match, or null without both sides.
+     * The scoreboard sends the score as "2" and the status on the event; the team schedule sends {"displayValue":"2"}
+     * and the status on the competition.
+     */
+    static Match match(String league, JsonNode e) {
+        JsonNode game = e.path("competitions").path(0);
+        Match.Side home = null, away = null;
+        for (JsonNode c : game.path("competitors")) {
+            JsonNode team = c.path("team");
+            String logo = team.path("logo").asString(team.path("logos").path(0).path("href").asString(""));
+            JsonNode score = c.path("score");
+            var side = new Match.Side(team.path("id").asString(""), team.path("shortDisplayName").asString("").strip(), Espn.https(logo),
+                    score.isObject() ? score.path("displayValue").asString("") : score.asString(""));
+            if (c.path("homeAway").asString("").equals("home")) home = side; else away = side;
         }
+        if (home == null || away == null) return null;
+        JsonNode status = e.has("status") ? e.path("status") : game.path("status");
+        JsonNode venue = game.has("venue") ? game.path("venue") : e.path("venue");
+        return new Match(e.path("id").asString(""), league, Espn.date(e.path("date").asString("")),
+                status.path("type").path("state").asString(""), status.path("displayClock").asString(""),
+                status.path("type").path("shortDetail").asString(""), home, away,
+                venue.path("fullName").asString(""), venue.path("address").path("city").asString(""));
     }
 }

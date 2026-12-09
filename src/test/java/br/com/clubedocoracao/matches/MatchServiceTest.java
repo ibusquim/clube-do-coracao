@@ -36,7 +36,7 @@ class MatchServiceTest {
         assertEquals(82, rows.getFirst().points());
         assertEquals(24, rows.getFirst().wins());
         assertNull(rows.getFirst().logo());
-        assertEquals(new Standing(2, "Palmeiras", "https://a.espncdn.com/pal.png", 76, 38, 0, 0, 0, 60, 30, null), rows.get(1));
+        assertEquals(new Standing(2, "", "Palmeiras", "https://a.espncdn.com/pal.png", 76, 38, 0, 0, 0, 60, 30, null), rows.get(1));
     }
 
     @Test
@@ -53,12 +53,12 @@ class MatchServiceTest {
 
     @Test
     void zonesFollowTheBrasileiraoRuleOrTranslateEspnNotes() {
-        // 2026 as it ended: G5, 6th-7th qualifiers, 8th-13th Sul-Americana, Grêmio in via the Copa do Brasil.
-        assertEquals("Libertadores", MatchService.zone("Brasileirão", 2026, 5, "Bahia", ""));
-        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2026, 7, "Santos", ""));
-        assertEquals("Sul-Americana", MatchService.zone("Brasileirão", 2026, 13, "Coritiba", ""));
-        assertNull(MatchService.zone("Brasileirão", 2026, 14, "Vitória", ""));
-        assertEquals("Libertadores (campeão da Copa do Brasil)", MatchService.zone("Brasileirão", 2026, 16, "Grêmio", ""));
+        // 2026: Palmeiras won the Libertadores and the Copa do Brasil, both spots went down the table.
+        assertEquals("Libertadores (campeão da Libertadores e da Copa do Brasil)", MatchService.zone("Brasileirão", 2026, 2, "Palmeiras", ""));
+        assertEquals("Libertadores", MatchService.zone("Brasileirão", 2026, 6, "Athletico-PR", ""));
+        assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2026, 8, "Bragantino", ""));
+        assertEquals("Sul-Americana", MatchService.zone("Brasileirão", 2026, 14, "Vitória", ""));
+        assertNull(MatchService.zone("Brasileirão", 2026, 16, "Grêmio", ""));
         assertEquals("Rebaixamento", MatchService.zone("Brasileirão", 2026, 17, "Botafogo", ""));
         // A season still running: base rule.
         assertEquals("Pré-Libertadores", MatchService.zone("Brasileirão", 2027, 5, "X", ""));
@@ -121,7 +121,7 @@ class MatchServiceTest {
     }
 
     static Match game(String state, Instant date, String home, String away) {
-        return new Match(home + away, home.equals("Arsenal") ? "Premier League" : "Brasileirão", date, state, "", "", new Match.Side(home, null, "0"),
-                new Match.Side(away, null, "0"), "", "");
+        return new Match(home + away, home.equals("Arsenal") ? "Premier League" : "Brasileirão", date, state, "", "", new Match.Side("", home, null, "0"),
+                new Match.Side("", away, null, "0"), "", "");
     }
 }

@@ -36,7 +36,11 @@ public class MatchService {
     static final Map<String, String> LEAGUES = new LinkedHashMap<>();
     static {
         LEAGUES.put("Brasileirão", "bra.1");
+        LEAGUES.put("Copa do Brasil", "bra.copa_do_brazil");
         LEAGUES.put("Premier League", "eng.1");
+        LEAGUES.put("La Liga", "esp.1");
+        LEAGUES.put("Bundesliga", "ger.1");
+        LEAGUES.put("Ligue 1", "fra.1");
     }
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
     // With no game live or about to start, ESPN is read only this often.

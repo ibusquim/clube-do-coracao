@@ -6,8 +6,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.text.Normalizer;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 public class MatchController {
@@ -40,7 +44,7 @@ public class MatchController {
         boolean live = mine.stream().anyMatch(m -> m.state().equals("in"));
         // "resultados": finished games, newest first. Otherwise live games, then the scheduled ones by kickoff.
         List<Match> items = "resultados".equals(status)
-                ? mine.reversed().stream().filter(m -> m.state().equals("post")).toList()
+                ? mine.reversed().stream().filter(MatchController::played).toList()
                 : mine.stream().filter(m -> !m.state().equals("post"))
                         .sorted(Comparator.comparing(m -> !m.state().equals("in"))).toList();
         int from = Math.clamp(offset, 0, items.size());
@@ -48,7 +52,9 @@ public class MatchController {
         return new MatchPage(matches.updatedAt(), live, items.size(), matches.leagues(), items.subList(from, to));
     }
 
-    public record TablePage(String league, List<String> leagues, List<Standing> rows) {
+    /** form: team -> its last 5 results in this league, oldest first: "V" win, "E" draw, "D" loss. */
+    public record TablePage(String league, String season, List<String> leagues, List<Standing> rows,
+                            Map<String, List<String>> form) {
     }
 
     /** League table; the first league (Brasileirão) when none is given. */
@@ -56,7 +62,43 @@ public class MatchController {
     public TablePage table(@RequestParam(required = false) String league) {
         List<String> leagues = matches.tableLeagues();
         String pick = league == null || league.isBlank() ? leagues.getFirst() : league;
-        return new TablePage(pick, leagues, matches.table(pick));
+        LeagueTable t = matches.table(pick);
+        return new TablePage(pick, t.season(), leagues, t.rows(), form(pick));
+    }
+
+    // Built from the finished games already in memory (last month onwards): no extra ESPN call.
+    // shortcut: a team with fewer than 5 games in that window (cup phases) shows fewer.
+    Map<String, List<String>> form(String league) {
+        Map<String, List<String>> form = new HashMap<>();
+        matches.matches().stream()
+                .filter(m -> m.league().equals(league) && played(m) && m.date() != null)
+                .sorted(Comparator.comparing(Match::date).reversed())
+                .forEach(m -> {
+                    int h = goals(m.home()), a = goals(m.away());
+                    if (h < 0 || a < 0) return;
+                    add(form, m.home().name(), h > a ? "V" : h == a ? "E" : "D");
+                    add(form, m.away().name(), a > h ? "V" : h == a ? "E" : "D");
+                });
+        form.values().forEach(Collections::reverse);
+        return form;
+    }
+
+    private static void add(Map<String, List<String>> form, String team, String result) {
+        List<String> last = form.computeIfAbsent(team, k -> new ArrayList<>());
+        if (last.size() < 5) last.add(result);
+    }
+
+    // ESPN also marks postponed/canceled games as "post", with a 0-0 that never happened.
+    static boolean played(Match m) {
+        return m.state().equals("post") && !m.detail().toLowerCase().matches(".*(postponed|cancel|abandon|suspend).*");
+    }
+
+    private static int goals(Match.Side s) {
+        try {
+            return Integer.parseInt(s.score());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     // "gremio" finds "Grêmio".

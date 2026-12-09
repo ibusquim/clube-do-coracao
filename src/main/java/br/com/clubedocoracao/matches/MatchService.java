@@ -39,6 +39,19 @@ public class MatchService {
     private static final String STANDINGS = "https://site.api.espn.com/apis/v2/sports/soccer/%s/standings";
     // Knockout cup: ESPN has no table for it.
     private static final String NO_TABLE = "Copa do Brasil";
+    // ESPN's zone notes (English) -> label shown on the site. An unknown note is shown as ESPN sends it.
+    private static final Map<String, String> ZONES = Map.ofEntries(
+            Map.entry("champions league", "Champions League"),
+            Map.entry("champions league qualifying", "Pré-Champions League"),
+            Map.entry("europa league", "Europa League"),
+            Map.entry("conference league qualifying", "Pré-Conference League"),
+            Map.entry("relegation playoff", "Playoff de rebaixamento"),
+            Map.entry("relegation", "Rebaixamento"),
+            Map.entry("relegated", "Rebaixamento"),
+            Map.entry("qualifies for round of 16", "Oitavas de final"),
+            Map.entry("knockout phase playoffs - seeded", "Playoffs (cabeça de chave)"),
+            Map.entry("knockout phase playoffs - unseeded", "Playoffs"),
+            Map.entry("eliminated", "Eliminado"));
     // Display name -> ESPN league code. Order here is the order of the filter chips.
     static final Map<String, String> LEAGUES = new LinkedHashMap<>();
     static {
@@ -69,7 +82,7 @@ public class MatchService {
     private final Map<String, List<Match>> lastMonth = new ConcurrentHashMap<>();
     private volatile YearMonth lastMonthRead;
     private volatile Instant updatedAt;
-    private final Map<String, List<Standing>> tables = new ConcurrentHashMap<>();
+    private final Map<String, LeagueTable> tables = new ConcurrentHashMap<>();
 
     public List<Match> matches() {
         return Stream.concat(lastMonth.values().stream(), byLeague.values().stream()).flatMap(List::stream).toList();
@@ -87,8 +100,8 @@ public class MatchService {
         return LEAGUES.keySet().stream().filter(l -> !l.equals(NO_TABLE)).toList();
     }
 
-    public List<Standing> table(String league) {
-        return tables.getOrDefault(league, List.of());
+    public LeagueTable table(String league) {
+        return tables.getOrDefault(league, new LeagueTable("", List.of()));
     }
 
     // Tables only change when games end: every 10 min is enough. A league that fails keeps its last good table.
@@ -96,7 +109,7 @@ public class MatchService {
     public void refreshTables() {
         for (String league : tableLeagues()) {
             try {
-                tables.put(league, get(STANDINGS.formatted(LEAGUES.get(league)), MatchService::parseTable));
+                tables.put(league, get(STANDINGS.formatted(LEAGUES.get(league)), body -> parseTable(league, body)));
             } catch (Exception e) {
                 log.warn("Falha ao atualizar a tabela de {}: {}", league, e.toString());
             }
@@ -154,19 +167,49 @@ public class MatchService {
         }
     }
 
-    static List<Standing> parseTable(InputStream json) {
+    static LeagueTable parseTable(String league, InputStream json) {
+        JsonNode root = JSON.readTree(json);
+        String season = season(root);
         List<Standing> out = new ArrayList<>();
-        for (JsonNode e : JSON.readTree(json).path("children").path(0).path("standings").path("entries")) {
+        for (JsonNode e : root.path("children").path(0).path("standings").path("entries")) {
             Map<String, Integer> stat = new HashMap<>();
             for (JsonNode s : e.path("stats")) stat.put(s.path("name").asString(""), s.path("value").asInt(0));
             JsonNode team = e.path("team");
             out.add(new Standing(stat.getOrDefault("rank", 0), team.path("shortDisplayName").asString(""),
                     https(team.path("logos").path(0).path("href").asString("")), stat.getOrDefault("points", 0),
                     stat.getOrDefault("gamesPlayed", 0), stat.getOrDefault("wins", 0), stat.getOrDefault("ties", 0),
-                    stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0), stat.getOrDefault("pointsAgainst", 0)));
+                    stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0), stat.getOrDefault("pointsAgainst", 0),
+                    zone(league, season, stat.getOrDefault("rank", 0), team.path("shortDisplayName").asString(""),
+                            e.path("note").path("description").asString(""))));
         }
         out.sort(Comparator.comparingInt(Standing::rank));
-        return out;
+        return new LeagueTable(season, out);
+    }
+
+    // "2026" or "2026-27" -> "2026" or "2026/27".
+    private static String season(JsonNode root) {
+        int year = root.path("season").path("year").asInt(0);
+        for (JsonNode s : root.path("seasons"))
+            if (s.path("year").asInt(-1) == year) return s.path("seasonYears").asString("").replace('-', '/');
+        return year > 0 ? String.valueOf(year) : "";
+    }
+
+    static String zone(String league, String season, int rank, String team, String note) {
+        // ESPN sends no zones for the Brasileirão. The spots move every year with the cup winners, so each
+        // finished season is written here as it ended; any other season gets the base rule (G4, G6, 7th-12th, Z4).
+        // shortcut: add the next season's final spots here when it ends.
+        if (league.equals("Brasileirão")) {
+            boolean y2026 = season.equals("2026");
+            // 2026: Palmeiras won the Libertadores and Grêmio (16th) the Copa do Brasil, so the spots moved down:
+            // 1st-5th group stage, 6th-7th qualifiers, 8th-13th Sul-Americana (CBF final table, 03/12/2026).
+            if (y2026 && team.equals("Grêmio")) return "Libertadores (Copa do Brasil)";
+            if (rank >= 1 && rank <= (y2026 ? 5 : 4)) return "Libertadores";
+            if (rank >= 1 && rank <= (y2026 ? 7 : 6)) return "Pré-Libertadores";
+            if (rank >= 1 && rank <= (y2026 ? 13 : 12)) return "Sul-Americana";
+            if (rank >= 17) return "Rebaixamento";
+            return null;
+        }
+        return note.isBlank() ? null : ZONES.getOrDefault(note.strip().toLowerCase(), note.strip());
     }
 
     static List<Match> parse(String league, InputStream json) {

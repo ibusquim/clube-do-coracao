@@ -21,8 +21,9 @@ class MatchControllerTest {
         }
 
         @Override
-        public List<Standing> table(String league) {
-            return league.equals("Brasileirão") ? List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33)) : List.of();
+        public LeagueTable table(String league) {
+            return new LeagueTable("2026", league.equals("Brasileirão")
+                    ? List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33, "Libertadores")) : List.of());
         }
     });
 
@@ -85,8 +86,27 @@ class MatchControllerTest {
     void tableDefaultsToBrasileiraoAndSkipsTheCup() {
         var page = controller.table(null);
         assertEquals("Brasileirão", page.league());
+        assertEquals("2026", page.season());
         assertEquals("Flamengo", page.rows().getFirst().team());
         assertFalse(page.leagues().contains("Copa do Brasil"));
         assertEquals(0, controller.table("Premier League").rows().size());
+    }
+
+    @Test
+    void formIsTheLastFiveLeagueResultsOldestFirst() {
+        for (int i = 0; i < 6; i++) fake.add(scored(T.plusSeconds(i), "Grêmio", "Inter", i == 5 ? "0" : "2", "1"));
+        fake.add(scored(T.plusSeconds(10), "Inter", "Grêmio", "1", "1"));
+        fake.add(game("pre", T.plusSeconds(20), "Grêmio", "Inter")); // not played yet: ignored
+        fake.add(new Match("adiado", "Brasileirão", T.plusSeconds(30), "post", "", "Postponed",
+                new Match.Side("Grêmio", null, "0"), new Match.Side("Inter", null, "0"), "", "")); // never played: ignored
+        var form = controller.form("Brasileirão");
+        assertEquals(List.of("V", "V", "V", "D", "E"), form.get("Grêmio"));
+        assertEquals(List.of("D", "D", "D", "V", "E"), form.get("Inter"));
+        assertNull(controller.form("Premier League").get("Grêmio"));
+    }
+
+    private static Match scored(Instant date, String home, String away, String hs, String as) {
+        return new Match(home + away + date, "Brasileirão", date, "post", "", "", new Match.Side(home, null, hs),
+                new Match.Side(away, null, as), "", "");
     }
 }

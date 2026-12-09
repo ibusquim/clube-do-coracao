@@ -9,6 +9,7 @@ import java.time.Instant;
 public record Match(String id, String league, Instant date, String state, String clock, String detail,
                     Side home, Side away, String venue, String city) {
 
-    public record Side(String name, String logo, String score) {
+    /** id: ESPN team id (opens the team page). */
+    public record Side(String id, String name, String logo, String score) {
     }
 }

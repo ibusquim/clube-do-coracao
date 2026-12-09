@@ -53,19 +53,21 @@ public class MatchController {
     }
 
     /** form: team -> its last 5 results in this league, oldest first: "V" win, "E" draw, "D" loss (current season only). */
+    /** leagues: every competition; tables: those with a table; cups: those with a knockout bracket. */
     public record TablePage(String league, int year, String season, List<LeagueTable.Season> seasons, List<String> leagues,
-                            List<LeagueTable.Group> groups, Map<String, List<String>> form) {
+                            List<String> tables, List<String> cups, List<LeagueTable.Group> groups,
+                            Map<String, List<String>> form) {
     }
 
     /** League table; the first league (Brasileirão) when none is given. */
     @GetMapping("/api/tabelas")
     public TablePage table(@RequestParam(required = false) String league, @RequestParam(required = false) Integer season) {
-        List<String> leagues = matches.tableLeagues();
-        String pick = league == null || league.isBlank() ? leagues.getFirst() : league;
+        List<String> tables = matches.tableLeagues();
+        String pick = league == null || league.isBlank() ? tables.getFirst() : league;
         LeagueTable current = matches.table(pick, null);
         LeagueTable t = matches.table(pick, season);
         // The season list always comes from the current table, so it stays the same while browsing old seasons.
-        return new TablePage(pick, t.year(), t.season(), current.seasons(), leagues, t.groups(),
+        return new TablePage(pick, t.year(), t.season(), current.seasons(), matches.leagues(), tables, DetailService.CUPS, t.groups(),
                 t.year() == current.year() ? form(pick) : Map.of());
     }
 

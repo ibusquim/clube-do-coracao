@@ -27,7 +27,7 @@ class MatchControllerTest {
             if (year != null && year == 2025)
                 return new LeagueTable(2025, "2025", List.of(new LeagueTable.Group(null, List.of())), seasons);
             return new LeagueTable(2026, "2026", List.of(new LeagueTable.Group(null,
-                    List.of(new Standing(1, "Flamengo", null, 82, 38, 24, 10, 4, 76, 33, "Libertadores")))), seasons);
+                    List.of(new Standing(1, "", "Flamengo", null, 82, 38, 24, 10, 4, 76, 33, "Libertadores")))), seasons);
         }
     });
 
@@ -82,7 +82,8 @@ class MatchControllerTest {
         fake.addAll(List.of(game("pre", T, "Grêmio", "Inter"), game("pre", T, "Arsenal", "Chelsea")));
         var page = controller.list(null, "Premier League", null, 0, 10);
         assertEquals(List.of("Arsenal"), page.items().stream().map(m -> m.home().name()).toList());
-        assertEquals(List.of("Brasileirão", "Copa do Brasil", "Premier League", "La Liga", "Serie A", "Bundesliga", "Ligue 1", "Champions League"), page.leagues());
+        assertEquals(List.of("Brasileirão", "Série B", "Copa do Brasil", "Libertadores", "Sul-Americana", "Premier League",
+                "La Liga", "Serie A", "Bundesliga", "Ligue 1", "Champions League"), page.leagues());
         assertEquals(2, controller.list(null, "", null, 0, 10).items().size());
     }
 
@@ -92,14 +93,16 @@ class MatchControllerTest {
         assertEquals("Brasileirão", page.league());
         assertEquals("2026", page.season());
         assertEquals("Flamengo", page.groups().getFirst().rows().getFirst().team());
-        assertFalse(page.leagues().contains("Copa do Brasil"));
+        assertTrue(page.leagues().contains("Copa do Brasil"));
+        assertFalse(page.tables().contains("Copa do Brasil")); // knockout only: bracket, no table
+        assertTrue(page.cups().contains("Copa do Brasil"));
         assertEquals(0, controller.table("Premier League", null).groups().size());
     }
 
     @Test
     void pastSeasonKeepsTheSeasonListAndHasNoForm() {
-        fake.add(new Match("1", "Brasileirão", T, "post", "", "FT", new Match.Side("Flamengo", null, "1"),
-                new Match.Side("Vasco", null, "0"), "", ""));
+        fake.add(new Match("1", "Brasileirão", T, "post", "", "FT", new Match.Side("", "Flamengo", null, "1"),
+                new Match.Side("", "Vasco", null, "0"), "", ""));
         assertFalse(controller.table(null, null).form().isEmpty());
         var past = controller.table("Brasileirão", 2025);
         assertEquals(2025, past.year());
@@ -113,7 +116,7 @@ class MatchControllerTest {
         fake.add(scored(T.plusSeconds(10), "Inter", "Grêmio", "1", "1"));
         fake.add(game("pre", T.plusSeconds(20), "Grêmio", "Inter")); // not played yet: ignored
         fake.add(new Match("adiado", "Brasileirão", T.plusSeconds(30), "post", "", "Postponed",
-                new Match.Side("Grêmio", null, "0"), new Match.Side("Inter", null, "0"), "", "")); // never played: ignored
+                new Match.Side("", "Grêmio", null, "0"), new Match.Side("", "Inter", null, "0"), "", "")); // never played: ignored
         var form = controller.form("Brasileirão");
         assertEquals(List.of("V", "V", "V", "D", "E"), form.get("Grêmio"));
         assertEquals(List.of("D", "D", "D", "V", "E"), form.get("Inter"));
@@ -121,7 +124,7 @@ class MatchControllerTest {
     }
 
     private static Match scored(Instant date, String home, String away, String hs, String as) {
-        return new Match(home + away + date, "Brasileirão", date, "post", "", "", new Match.Side(home, null, hs),
-                new Match.Side(away, null, as), "", "");
+        return new Match(home + away + date, "Brasileirão", date, "post", "", "", new Match.Side("", home, null, hs),
+                new Match.Side("", away, null, as), "", "");
     }
 }

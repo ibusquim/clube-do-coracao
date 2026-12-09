@@ -42,6 +42,7 @@ public class MatchService {
         LEAGUES.put("Serie A", "ita.1");
         LEAGUES.put("Bundesliga", "ger.1");
         LEAGUES.put("Ligue 1", "fra.1");
+        LEAGUES.put("Champions League", "uefa.champions");
     }
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
     // With no game live or about to start, ESPN is read only this often.

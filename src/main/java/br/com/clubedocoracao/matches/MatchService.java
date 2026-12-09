@@ -39,6 +39,7 @@ public class MatchService {
         LEAGUES.put("Copa do Brasil", "bra.copa_do_brazil");
         LEAGUES.put("Premier League", "eng.1");
         LEAGUES.put("La Liga", "esp.1");
+        LEAGUES.put("Serie A", "ita.1");
         LEAGUES.put("Bundesliga", "ger.1");
         LEAGUES.put("Ligue 1", "fra.1");
     }

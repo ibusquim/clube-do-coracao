@@ -169,6 +169,7 @@ public class MatchService {
 
     static LeagueTable parseTable(String league, InputStream json) {
         JsonNode root = JSON.readTree(json);
+        String season = season(root);
         List<Standing> out = new ArrayList<>();
         for (JsonNode e : root.path("children").path(0).path("standings").path("entries")) {
             Map<String, Integer> stat = new HashMap<>();
@@ -178,10 +179,11 @@ public class MatchService {
                     https(team.path("logos").path(0).path("href").asString("")), stat.getOrDefault("points", 0),
                     stat.getOrDefault("gamesPlayed", 0), stat.getOrDefault("wins", 0), stat.getOrDefault("ties", 0),
                     stat.getOrDefault("losses", 0), stat.getOrDefault("pointsFor", 0), stat.getOrDefault("pointsAgainst", 0),
-                    zone(league, stat.getOrDefault("rank", 0), e.path("note").path("description").asString(""))));
+                    zone(league, season, stat.getOrDefault("rank", 0), team.path("shortDisplayName").asString(""),
+                            e.path("note").path("description").asString(""))));
         }
         out.sort(Comparator.comparingInt(Standing::rank));
-        return new LeagueTable(season(root), out);
+        return new LeagueTable(season, out);
     }
 
     // "2026" or "2026-27" -> "2026" or "2026/27".
@@ -192,13 +194,18 @@ public class MatchService {
         return year > 0 ? String.valueOf(year) : "";
     }
 
-    static String zone(String league, int rank, String note) {
-        // shortcut: ESPN sends no zones for the Brasileirão, so this is the base rule (G4, G6, Sul-Americana, Z4);
-        // extra spots from cup winners are not shown. Review if CBF changes the rule.
+    static String zone(String league, String season, int rank, String team, String note) {
+        // ESPN sends no zones for the Brasileirão. The spots move every year with the cup winners, so each
+        // finished season is written here as it ended; any other season gets the base rule (G4, G6, 7th-12th, Z4).
+        // shortcut: add the next season's final spots here when it ends.
         if (league.equals("Brasileirão")) {
-            if (rank >= 1 && rank <= 4) return "Libertadores";
-            if (rank >= 5 && rank <= 6) return "Pré-Libertadores";
-            if (rank >= 7 && rank <= 12) return "Sul-Americana";
+            boolean y2026 = season.equals("2026");
+            // 2026: Palmeiras won the Libertadores and Grêmio (16th) the Copa do Brasil, so the spots moved down:
+            // 1st-5th group stage, 6th-7th qualifiers, 8th-13th Sul-Americana (CBF final table, 03/12/2026).
+            if (y2026 && team.equals("Grêmio")) return "Libertadores (Copa do Brasil)";
+            if (rank >= 1 && rank <= (y2026 ? 5 : 4)) return "Libertadores";
+            if (rank >= 1 && rank <= (y2026 ? 7 : 6)) return "Pré-Libertadores";
+            if (rank >= 1 && rank <= (y2026 ? 13 : 12)) return "Sul-Americana";
             if (rank >= 17) return "Rebaixamento";
             return null;
         }

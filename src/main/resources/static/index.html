@@ -176,6 +176,13 @@
     .legend { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
     .legend li { display: flex; align-items: center; gap: 8px; }
     .legend li::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--zone); }
+    .form { display: flex; gap: 4px; justify-content: center; }
+    .form i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 800 11px/1 var(--font); font-style: normal; color: #000; }
+    .form .V { background: #22c55e; }
+    .form .E { background: #8c8c8c; }
+    .form .D { background: #ef4444; }
+    .form-key { align-items: center; gap: 6px 8px; margin-top: 10px; }
+    .form-key > span:last-child { margin-left: 16px; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .standings .team { text-align: left; width: 100%; }
     .standings .team > span { display: flex; align-items: center; gap: 12px; font-weight: 600; white-space: nowrap; }
@@ -280,10 +287,12 @@
           <th scope="col" class="opt"><abbr title="Vitórias">V</abbr></th><th scope="col" class="opt"><abbr title="Empates">E</abbr></th>
           <th scope="col" class="opt"><abbr title="Derrotas">D</abbr></th><th scope="col" class="opt"><abbr title="Gols pró">GP</abbr></th>
           <th scope="col" class="opt"><abbr title="Gols contra">GC</abbr></th><th scope="col"><abbr title="Saldo de gols">SG</abbr></th>
+          <th scope="col">Últimos 5</th>
         </tr></thead>
         <tbody></tbody>
       </table>
       <ul class="legend" id="legend" aria-label="Legenda"></ul>
+      <p class="legend form-key"><span class="form"><i class="V" aria-hidden="true">✓</i></span>Vitória <span class="form"><i class="E" aria-hidden="true">–</i></span>Empate <span class="form"><i class="D" aria-hidden="true">✕</i></span>Derrota <span>Últimos 5: o jogo mais recente fica à direita.</span></p>
     </div>
   </section>
 
@@ -662,7 +671,7 @@
 
   // Same color for the same kind of spot in every league: top continental cup, its qualifiers, second cup, relegation.
   const ZONE_COLORS = {
-    'Libertadores': '#22c55e', 'Champions League': '#22c55e', 'Oitavas de final': '#22c55e',
+    'Libertadores': '#22c55e', 'Libertadores (Copa do Brasil)': '#22c55e', 'Champions League': '#22c55e', 'Oitavas de final': '#22c55e',
     'Pré-Libertadores': '#86efac', 'Pré-Champions League': '#86efac', 'Playoffs (cabeça de chave)': '#86efac',
     'Sul-Americana': '#3b82f6', 'Europa League': '#3b82f6', 'Playoffs': '#3b82f6',
     'Pré-Conference League': '#93c5fd',
@@ -670,7 +679,24 @@
   };
   const zoneColor = z => ZONE_COLORS[z] || '#8c8c8c';
 
-  function tableRow(t) {
+  const RESULT = { V: ['✓', 'Vitória'], E: ['–', 'Empate'], D: ['✕', 'Derrota'] };
+
+  // Last 5 games, oldest on the left; each symbol also has its name for screen readers and on hover.
+  function formCell(results = []) {
+    const td = el('td');
+    const box = el('span', 'form');
+    box.append(...results.filter(r => RESULT[r]).map(r => {
+      const i = el('i', r, RESULT[r][0]);
+      i.title = RESULT[r][1];
+      i.setAttribute('role', 'img');
+      i.setAttribute('aria-label', RESULT[r][1]);
+      return i;
+    }));
+    td.append(box);
+    return td;
+  }
+
+  function tableRow(t, form) {
     const r = el('tr');
     const name = el('span');
     name.append(crest({ logo: t.logo }), el('span', '', t.team)); // API text: textContent only
@@ -685,13 +711,13 @@
       rank.append(el('span', 'sr-only', ' ' + t.zone)); // the color alone is not enough for screen readers
     }
     r.append(rank, team, td('pts', t.points), td('', t.played), td('opt', t.wins), td('opt', t.ties),
-      td('opt', t.losses), td('opt', t.goalsFor), td('opt', t.goalsAgainst), td('', sg > 0 ? '+' + sg : sg));
+      td('opt', t.losses), td('opt', t.goalsFor), td('opt', t.goalsAgainst), td('', sg > 0 ? '+' + sg : sg), formCell(form[t.team]));
     return r;
   }
 
   function tableMessage(text) {
     const c = el('td', 'empty', text);
-    c.colSpan = 10;
+    c.colSpan = 11;
     const r = el('tr');
     r.append(c);
     standings.replaceChildren(r);
@@ -718,7 +744,7 @@
         li.style.setProperty('--zone', zoneColor(z));
         return li;
       }));
-      if (data.rows.length) standings.replaceChildren(...data.rows.map(tableRow));
+      if (data.rows.length) standings.replaceChildren(...data.rows.map(t => tableRow(t, data.form || {})));
       else tableMessage('Tabela indisponível no momento. Tente de novo em alguns minutos.');
     } catch (e) {
       console.error('Falha ao carregar a tabela', e);

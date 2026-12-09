@@ -679,13 +679,14 @@
 
   // Same color for the same kind of spot in every league: top continental cup, its qualifiers, second cup, relegation.
   const ZONE_COLORS = {
-    'Libertadores': '#22c55e', 'Libertadores (Copa do Brasil)': '#22c55e', 'Champions League': '#22c55e', 'Oitavas de final': '#22c55e',
+    'Libertadores': '#22c55e', 'Champions League': '#22c55e', 'Oitavas de final': '#22c55e',
     'Pré-Libertadores': '#86efac', 'Pré-Champions League': '#86efac', 'Playoffs (cabeça de chave)': '#86efac',
     'Sul-Americana': '#3b82f6', 'Europa League': '#3b82f6', 'Playoffs': '#3b82f6',
     'Pré-Conference League': '#93c5fd',
     'Playoff de rebaixamento': '#f59e0b', 'Rebaixamento': '#ef4444', 'Eliminado': '#ef4444',
   };
-  const zoneColor = z => ZONE_COLORS[z] || '#8c8c8c';
+  // "Libertadores (Copa do Brasil)" takes the color of "Libertadores".
+  const zoneColor = z => ZONE_COLORS[z] || ZONE_COLORS[z.split(' (')[0]] || '#8c8c8c';
 
   const RESULT = { V: ['✓', 'Vitória'], E: ['–', 'Empate'], D: ['✕', 'Derrota'] };
 

@@ -222,21 +222,53 @@ public class MatchService {
         return new LeagueTable(year, label, groups, seasons);
     }
 
+    // Brasileirão continental spots as each season ended, by team (ESPN sends none). The spots move every year
+    // with the cup winners, so they are written per season; "(…)" marks a team that got in by a title instead
+    // of its league position. Sources: final tables and CBF/press lists of each December (see the PR).
+    // shortcut: when a season ends, add its line here; until then it gets the base rule (G4, G6, 7th-12th).
+    private static final Map<Integer, Map<String, String>> BRASILEIRAO = Map.of(
+            2017, spots("Corinthians, Palmeiras, Santos, Grêmio, Cruzeiro, Flamengo", "Vasco, Chapecoense",
+                    "Atlético-MG, Botafogo, Athletico-PR, Bahia, São Paulo, Fluminense"),
+            2018, spots("Palmeiras, Flamengo, Internacional, Grêmio, Athletico-PR (campeão da Sul-Americana), Cruzeiro (campeão da Copa do Brasil)",
+                    "São Paulo, Atlético-MG", "Botafogo, Santos, Bahia, Fluminense, Corinthians, Chapecoense"),
+            2019, spots("Flamengo, Santos, Palmeiras, Grêmio, Athletico-PR, São Paulo", "Internacional, Corinthians",
+                    "Fortaleza, Goiás, Bahia, Vasco, Atlético-MG, Fluminense"),
+            2020, spots("Flamengo, Internacional, Atlético-MG, São Paulo, Fluminense, Palmeiras (campeão da Libertadores)",
+                    "Grêmio, Santos", "Athletico-PR, Bragantino, Ceará, Corinthians, Atlético-GO, Bahia"),
+            2021, spots("Atlético-MG, Flamengo, Palmeiras, Fortaleza, Corinthians, Bragantino, Athletico-PR (campeão da Sul-Americana)",
+                    "Fluminense, América-MG", "Atlético-GO, Santos, Ceará, Internacional, São Paulo, Cuiabá"),
+            2022, spots("Palmeiras, Internacional, Fluminense, Corinthians, Flamengo, Athletico-PR",
+                    "Atlético-MG, Fortaleza", "São Paulo, América-MG, Botafogo, Santos, Goiás, Bragantino"),
+            2023, spots("Palmeiras, Grêmio, Atlético-MG, Flamengo, Fluminense (campeão da Libertadores), São Paulo (campeão da Copa do Brasil)",
+                    "Botafogo, Bragantino", "Athletico-PR, Internacional, Fortaleza, Cuiabá, Corinthians, Cruzeiro"),
+            2024, spots("Botafogo, Palmeiras, Flamengo, Fortaleza, Internacional, São Paulo", "Corinthians, Bahia",
+                    "Cruzeiro, Vasco, Vitória, Atlético-MG, Fluminense, Grêmio"),
+            2025, spots("Flamengo, Palmeiras, Cruzeiro, Mirassol, Fluminense, Corinthians (campeão da Copa do Brasil)",
+                    "Botafogo, Bahia", "São Paulo, Grêmio, Bragantino, Atlético-MG, Santos, Vasco"),
+            2026, spots("Flamengo, Palmeiras, Cruzeiro, Fluminense, Bahia, Grêmio (campeão da Copa do Brasil)", "Athletico-PR, Santos",
+                    "Bragantino, Vasco, Atlético-MG, São Paulo, Corinthians, Coritiba"));
+    private static final int LAST_KNOWN = 2026;
+
+    // "Cruzeiro (campeão da Copa do Brasil)" -> Cruzeiro: "Libertadores (campeão da Copa do Brasil)".
+    private static Map<String, String> spots(String libertadores, String pre, String sulAmericana) {
+        Map<String, String> out = new HashMap<>();
+        for (var zone : Map.of("Libertadores", libertadores, "Pré-Libertadores", pre, "Sul-Americana", sulAmericana).entrySet())
+            for (String item : zone.getValue().split(",\\s*")) {
+                int why = item.indexOf(" (");
+                out.put(why < 0 ? item : item.substring(0, why), why < 0 ? zone.getKey() : zone.getKey() + item.substring(why));
+            }
+        return Map.copyOf(out);
+    }
+
     static String zone(String league, int year, int rank, String team, String note) {
-        // ESPN sends no zones for the Brasileirão. Relegation is 17th-20th in every season since 2006. The
-        // continental spots move every year with the cup winners, so a finished season shows them only once
-        // checked and written here; a season still running gets the base rule (G4, G6, 7th-12th).
-        // shortcut: past seasons before 2026 show relegation only; add their spots here once researched.
         if (league.equals("Brasileirão")) {
-            if (rank >= 17) return "Rebaixamento";
-            if (year < 2026) return null;
-            boolean y2026 = year == 2026;
-            // 2026: Palmeiras won the Libertadores and Grêmio (16th) the Copa do Brasil, so the spots moved down:
-            // 1st-5th group stage, 6th-7th qualifiers, 8th-13th Sul-Americana (CBF final table, 03/12/2026).
-            if (y2026 && team.equals("Grêmio")) return "Libertadores (Copa do Brasil)";
-            if (rank >= 1 && rank <= (y2026 ? 5 : 4)) return "Libertadores";
-            if (rank >= 1 && rank <= (y2026 ? 7 : 6)) return "Pré-Libertadores";
-            if (rank >= 1 && rank <= (y2026 ? 13 : 12)) return "Sul-Americana";
+            if (rank >= 17) return "Rebaixamento"; // 17th-20th in every season since 2006
+            Map<String, String> spots = BRASILEIRAO.get(year);
+            if (spots != null) return spots.get(team);
+            if (year <= LAST_KNOWN) return null; // older than the seasons offered
+            if (rank >= 1 && rank <= 4) return "Libertadores";
+            if (rank >= 1 && rank <= 6) return "Pré-Libertadores";
+            if (rank >= 1 && rank <= 12) return "Sul-Americana";
             return null;
         }
         return note.isBlank() ? null : ZONES.getOrDefault(note.strip().toLowerCase(), note.strip());

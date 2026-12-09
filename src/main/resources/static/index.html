@@ -134,24 +134,12 @@
        The scoreboard numerals are the page's one loud element: Archivo at full width and weight. */
     .crest { width: 22px; height: 22px; object-fit: contain; flex: none; }
     .score { font-stretch: 125%; font-weight: 900; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
-    .board:not(.on) .score, .fixture:not(.on) .score { color: var(--muted); font-weight: 400; font-stretch: 100%; font-size: 18px; }
+    .fixture:not(.on) .score { color: var(--muted); font-weight: 400; font-stretch: 100%; font-size: 18px; }
     .when { color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .on .when { color: var(--text); font-weight: 700; }
     .on .when::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--text); vertical-align: 1px; animation: pulse 1.6s infinite; }
 
     /* Home: a stadium LED ribbon. One continuous band, edge to edge, games divided by rules. Pauses on hover/focus. */
-    .ticker { overflow: hidden; border-block: 2px solid var(--text); -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
-    .ticker > .empty { padding: 22px 20px; max-width: 1180px; margin: 0 auto; }
-    .ticker-track { display: flex; width: max-content; animation: glide var(--ticker-s, 40s) linear infinite; }
-    .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
-    .board { display: flex; align-items: center; gap: 12px; padding: 20px 32px; border-right: 1px solid var(--line); text-decoration: none; white-space: nowrap; }
-    .board .team { font-weight: 600; font-size: 16px; }
-    .board .score { font-size: 24px; min-width: 3ch; }
-    .board:hover .team, .board:focus-visible .team { text-decoration: underline; text-underline-offset: 4px; }
-    @keyframes glide { to { transform: translateX(-50%); } }
-    .scores-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 14px; }
-    .scores-head h2 { font-stretch: 125%; font-weight: 800; font-size: 22px; letter-spacing: -.01em; margin: 0; }
-    .scores-head a { font-size: 14px; font-weight: 500; color: var(--muted); }
 
     /* Games page: a matchday programme, grouped by day. */
     .search { display: flex; align-items: center; gap: 10px; max-width: 420px; margin-bottom: 8px; border-bottom: 2px solid var(--line); }
@@ -195,8 +183,6 @@
       .stage { position: relative; top: 0; min-height: calc(100vh - var(--header)); }
       .track, .slide .photo, .card, .card .img .photo { transition: none; }
       .hint::after, .on .when::before, .live::before { animation: none; }
-      .ticker { -webkit-mask-image: none; mask-image: none; }
-      .ticker-track { animation: none; padding: 0 20px; }
     }
   </style>
 </head>
@@ -214,10 +200,6 @@
 
 <main>
   <section id="inicio">
-    <div class="wrap">
-      <div class="scores-head"><h2 data-scores-title>Jogos</h2><a href="#jogos" onclick="pickLeague('Todos')">Ver todos os jogos</a></div>
-    </div>
-    <div class="ticker" id="strip" role="region" aria-label="Jogos passando na tela"></div>
     <div class="scene" id="scene">
       <div class="stage">
         <div class="lights"></div>
@@ -504,7 +486,6 @@
 
   /* ---------- Matches ---------- */
   const MATCH_REFRESH_MS = 30_000; // same as the server tick while a game is live
-  const strip = document.getElementById('strip');
   const games = document.getElementById('games');
   const team = document.getElementById('team');
 
@@ -527,14 +508,6 @@
   const score = m => el('span', 'score', m.state === 'in' ? `${m.home.score}–${m.away.score}` : 'x');
 
   // API text is external: textContent only.
-  // Home ribbon: one line per game; opens the games page filtered by its league.
-  function boardItem(m) {
-    const a = el('a', m.state === 'in' ? 'board on' : 'board');
-    a.href = '#jogos'; a.onclick = () => pickLeague(m.league);
-    a.append(el('span', 'when', when(m)), el('span', 'team', m.home.name), crest(m.home), score(m), crest(m.away), el('span', 'team', m.away.name));
-    return a;
-  }
-
   // Games page row: time | home score away | league and stadium.
   function fixtureRow(m) {
     const r = el('div', m.state === 'in' ? 'fixture on' : 'fixture');
@@ -552,9 +525,8 @@
   let league = 'Todos';
   let matchItems = [];
   let matchTotal = 0;
-  let tickerKey = '';
 
-  // Home cards open the games page already filtered by their league.
+  // League chips on the games page.
   function pickLeague(l) {
     league = l;
     matchItems = [];
@@ -575,37 +547,6 @@
     const res = await fetch('/api/jogos?' + new URLSearchParams(params));
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
-  }
-
-  // Less motion asked: no sliding; every 6 s the row fades and swaps to the next games.
-  setInterval(() => {
-    const t = strip.querySelector('.ticker-track');
-    if (!reducedMotion || !t || t.children.length < 2 || document.hidden || strip.matches(':hover, :focus-within')) return;
-    t.animate([{ opacity: 1 }, { opacity: 0 }], 300).onfinish = () => {
-      const shown = [...t.children].filter(c => c.offsetLeft + c.offsetWidth <= strip.clientWidth).length || 1;
-      for (let i = 0; i < shown; i++) t.append(t.firstElementChild);
-      t.animate([{ opacity: 0 }, { opacity: 1 }], 300);
-    };
-  }, 6000);
-
-  // Home ticker: the list is repeated so the loop never shows a gap, then doubled for a seamless -50% slide.
-  function renderTicker(items) {
-    const key = JSON.stringify(items);
-    if (key === tickerKey) return; // unchanged: keep the animation running smoothly
-    tickerKey = key;
-    if (!items.length) { strip.replaceChildren(el('p', 'empty', 'Nenhum jogo ao vivo ou agendado no momento.')); return; }
-    const track = el('div', 'ticker-track');
-    if (reducedMotion) {
-      track.append(...items.map(boardItem));
-    } else {
-      const base = [];
-      while (base.length < 8) base.push(...items);
-      const copy = base.map(boardItem);
-      copy.forEach(c => { c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; });
-      track.append(...base.map(boardItem), ...copy);
-      track.style.setProperty('--ticker-s', base.length * 5 + 's');
-    }
-    strip.replaceChildren(track);
   }
 
   function renderGames(q) {
@@ -638,36 +579,30 @@
   let teamTimer;
   // Only the first page is re-fetched; it replaces its games (fresh scores) and keeps the ones loaded below.
   async function loadMatches() {
-    const onPage = location.hash === '#jogos';
-    const q = new URLSearchParams({ limit: onPage ? PAGE_SIZE : 30 });
-    if (onPage && league !== 'Todos') q.set('league', league);
-    if (onPage && team.value.trim()) q.set('q', team.value.trim());
+    const q = new URLSearchParams({ limit: PAGE_SIZE });
+    if (league !== 'Todos') q.set('league', league);
+    if (team.value.trim()) q.set('q', team.value.trim());
     try {
       const data = await matchApi(q);
-      if (onPage) {
-        const fresh = new Set(data.items.map(m => m.id));
-        matchItems = [...data.items, ...matchItems.filter(m => !fresh.has(m.id))]; matchTotal = data.total;
-        renderGames(q);
-      } else {
-        renderTicker(data.items);
-      }
+      const fresh = new Set(data.items.map(m => m.id));
+      matchItems = [...data.items, ...matchItems.filter(m => !fresh.has(m.id))]; matchTotal = data.total;
+      renderGames(q);
       document.querySelectorAll('[data-scores-title]').forEach(e => e.textContent = data.live ? 'Ao vivo agora' : 'Próximos jogos');
       document.querySelector('[data-scores-updated]').textContent = `Atualizado ${ago(data.updatedAt) || 'agora'}`;
       if (leagues.join() !== data.leagues.join()) { leagues = data.leagues; renderLeagues(); }
     } catch (e) {
       console.error('Falha ao carregar jogos', e);
-      const target = onPage ? games : strip;
-      if (!target.querySelector('.board, .fixture')) target.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
+      if (!games.querySelector('.fixture')) games.replaceChildren(el('p', 'empty', 'Não foi possível carregar os jogos. Tentando de novo em instantes…'));
     }
   }
 
   team.addEventListener('input', () => { clearTimeout(teamTimer); teamTimer = setTimeout(() => { matchItems = []; loadMatches(); }, 300); });
-  // Polls only while a page with scores is open and the tab is visible.
-  setInterval(() => { if (!document.hidden && location.hash !== '#noticias') loadMatches(); }, MATCH_REFRESH_MS);
+  // Polls only while the games page is open and the tab is visible.
+  setInterval(() => { if (!document.hidden && location.hash === '#jogos') loadMatches(); }, MATCH_REFRESH_MS);
 
   function route() {
     const page = ['#noticias', '#jogos'].includes(location.hash) ? location.hash.slice(1) : 'inicio';
-    if (page !== 'noticias') loadMatches();
+    if (page === 'jogos') loadMatches();
     document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== page);
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     window.scrollTo({ top: 0, behavior: 'instant' });
